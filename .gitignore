@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# macOS / Windows
+.DS_Store
+.AppleDouble
+Thumbs.db
+__MACOSX/
+
+# Generated genomic data and intermediate files
+*.bed
+*.fa
+*.fasta
+*.fna
+*.genome
+*.fa.fai
+*_raw.fa
+*_clean.bed
+*_neg_windows.bed
+temp_neg.bed
+
+# Model checkpoints
+*.pt
+*.pth
+*.ckpt
+
+# Experiment outputs
+runs/*
+!runs/.gitkeep
+logs/
+checkpoints/
+
+# Generated plots
+*.png
