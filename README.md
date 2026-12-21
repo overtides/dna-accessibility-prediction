@@ -6,17 +6,18 @@ This repository contains a deep-learning project focused on predicting DNA acces
 
 The pipeline processes genomic regions, generates negative samples, extracts DNA sequences, and converts them into one-hot encoded representations for model training and evaluation.
 
-The project is actively being developed, with ongoing improvements to preprocessing, model training, reproducibility, and cross-platform compatibility.
+The project explores how convolutional neural networks can identify sequence patterns associated with DNA accessibility and evaluates model performance across multiple experiments, including cross-tissue generalization.
 
 ## Project Workflow
 
-The current pipeline consists of the following steps:
+The pipeline consists of the following steps:
 
-1. **Genomic preprocessing:** Cleans, filters, sorts, and merges genomic intervals.
+1. **Genomic preprocessing:** Cleans and processes genomic intervals using BEDTools.
 2. **Negative sample generation:** Generates negative genomic regions and extracts their corresponding DNA sequences.
-3. **Sequence preparation:** Loads FASTA sequences, assigns labels, and performs one-hot encoding.
-4. **Model training:** Trains a 1D CNN using PyTorch.
-5. **Evaluation:** Evaluates model performance using classification metrics and visualizations.
+3. **Sequence preparation:** Loads FASTA sequences, filters and standardizes sequence lengths, assigns labels, and performs one-hot encoding.
+4. **Dataset preparation:** Creates training, validation, and test datasets.
+5. **Model training:** Trains a 1D CNN using PyTorch across multiple experimental configurations.
+6. **Evaluation:** Evaluates model performance using classification metrics, confusion matrices, and training visualizations.
 
 ## Technologies
 
@@ -27,6 +28,7 @@ The current pipeline consists of the following steps:
 - TensorBoard
 - BEDTools
 - Biopython
+- pytest
 
 ## Requirements
 
@@ -34,7 +36,8 @@ The current pipeline consists of the following steps:
 - Conda
 - BEDTools
 - Python packages listed in `requirements.txt`
-- Reference genome and genomic BED input files
+- hg38 reference genome
+- Genomic BED input files
 
 ## Installation
 
@@ -72,35 +75,82 @@ bedtools --version
 
 ## Input Data
 
-The pipeline requires a reference genome and genomic BED files.
+The pipeline requires the hg38 human reference genome and genomic BED files obtained from ENCODE.
 
-The current project uses the hg38 human reference genome and genomic region files obtained from ENCODE.
+### Reference Genome
 
-Expected input files include:
+Download the hg38 reference genome from the [UCSC Genome Browser](https://hgdownload.cse.ucsc.edu/goldenPath/hg38/bigZips/).
 
-- `hg38.fa` — hg38 reference genome in FASTA format.
-- `ENCFF742CTJ.bed`
-- `ENCFF351SNL.bed`
-- `ENCFF990FZY.bed`
-- `ENCFF678EOZ.bed`
-- `ENCFF838MJD.bed`
-- `ENCFF478ZBE.bed`
+Use the `hg38.fa.gz` file and extract it so the resulting file is named `hg38.fa`.
 
-Place the required input files in the locations expected by the preprocessing scripts.
+Place it in the `reference/` directory:
 
-**Note:** Input datasets and the reference genome are not included in this repository. Obtain the corresponding files from [ENCODE](https://www.encodeproject.org/) and the appropriate reference genome source before running the pipeline.
+```text
+reference/
+└── hg38.fa
+```
+
+### ENCODE BED Files
+
+Download the following genomic region files directly from ENCODE:
+
+| Filename | ENCODE Record |
+|---|---|
+| `ENCFF742CTJ.bed` | [ENCFF742CTJ](https://www.encodeproject.org/files/ENCFF742CTJ/) |
+| `ENCFF351SNL.bed` | [ENCFF351SNL](https://www.encodeproject.org/files/ENCFF351SNL/) |
+| `ENCFF990FZY.bed` | [ENCFF990FZY](https://www.encodeproject.org/files/ENCFF990FZY/) |
+| `ENCFF678EOZ.bed` | [ENCFF678EOZ](https://www.encodeproject.org/files/ENCFF678EOZ/) |
+| `ENCFF838MJD.bed` | [ENCFF838MJD](https://www.encodeproject.org/files/ENCFF838MJD/) |
+| `ENCFF478ZBE.bed` | [ENCFF478ZBE](https://www.encodeproject.org/files/ENCFF478ZBE/) |
+
+Place all six BED files in the project root directory.
+
+**Note:** Input datasets and the reference genome are not included in this repository. Download the files from the linked sources before running the pipeline. Make sure to use the correct genome assembly (hg38/GRCh38) for compatibility with the BED coordinates.
 
 ## Running the Pipeline
 
-After installing the dependencies and placing the required input files in their expected locations, activate the Conda environment and run:
+After installing dependencies and placing the required input files in their expected locations, activate the Conda environment and run:
 
 ```bash
+conda activate dna-accessibility
 python main.py
 ```
 
-The pipeline will perform genomic preprocessing, generate negative samples, prepare DNA sequences, and execute the model training and evaluation workflow.
+The pipeline will preprocess genomic intervals, generate positive and negative DNA sequences, prepare datasets, and run the configured model experiments.
 
-Some file paths are currently configured within the source code and may need to be adjusted for your local environment.
+Generated FASTA files, BED files, model checkpoints, plots, and TensorBoard logs are stored in the `runs/` directory.
+
+## Repository Structure
+
+```text
+dna-accessibility-prediction/
+├── preprocessing/
+│   ├── __init__.py
+│   ├── bed_processor.py
+│   ├── genome_manager.py
+│   ├── negative_generator.py
+│   └── sequence_processor.py
+├── modeling/
+│   ├── __init__.py
+│   ├── dataset.py
+│   ├── model.py
+│   └── train.py
+├── reference/
+│   └── .gitkeep
+├── runs/
+│   └── .gitkeep
+├── tests/
+│   └── test_paths.py
+├── paths.py
+├── main.py
+├── experiment_pipeline.py
+├── grid_search.py
+├── frozen_backbone.py
+├── requirements.txt
+├── Makefile
+├── .gitignore
+└── README.md
+```
 
 ## Cleanup
 
@@ -118,54 +168,35 @@ Remove temporary files, experiment outputs, model checkpoints, and generated plo
 make clean-all
 ```
 
-**Note:** `make clean-all` removes the contents of `runs/` while preserving its `.gitkeep` placeholder. Original input data and the reference genome are preserved.
-
-## Repository Structure
-
-```text
-dna-accessibility-prediction/
-├── reference/
-│   └── .gitkeep
-├── runs/
-│   └── .gitkeep
-├── tests/
-│   └── .gitkeep
-├── main.py
-├── bed_processor.py
-├── dataset.py
-├── experiment_pipeline.py
-├── frozen_backbone.py
-├── genome_manager.py
-├── grid_search.py
-├── model.py
-├── negative_generator.py
-├── sequence_processor.py
-├── train.py
-├── requirements.txt
-├── Makefile
-├── .gitignore
-└── README.md
-```
-
-Additional Python modules contain the preprocessing, dataset preparation, model architecture, training, and evaluation implementations.
+**Note:** `make clean-all` removes generated contents of `runs/` while preserving its `.gitkeep` placeholder. Original input data and the reference genome are preserved.
 
 ## Current Development Status
 
-The project has completed an initial model experiment and is undergoing further development.
+The project has completed an initial model implementation and is undergoing further development.
 
-Planned improvements include:
+### Completed
 
-- Refactoring genomic preprocessing components.
-- Replacing hard-coded paths with project-relative paths.
-- Improving experiment configuration and output organization.
-- Adding random seed control for reproducibility.
-- Supporting CPU, NVIDIA CUDA, and Apple MPS devices.
-- Improving model checkpoint management.
-- Preventing genomic data leakage during dataset splitting.
-- Validating the pipeline in a clean Linux Docker environment.
+- Genomic preprocessing and negative sample generation.
+- DNA sequence extraction and one-hot encoding.
+- 1D CNN model implementation using PyTorch.
+- Multiple model experiments with configurable hyperparameters.
+- Project-relative path configuration.
+- Organized preprocessing and modeling modules into Python packages.
+- Initial automated tests for path handling.
+
+### Planned Improvements
+
+- Add random seed control for reproducibility.
+- Improve model checkpoint selection and evaluation.
+- Generate final evaluation metrics using the best model checkpoint.
+- Prevent genomic data leakage during dataset splitting.
+- Expand model evaluation with additional classification metrics.
+- Support CPU, NVIDIA CUDA, and Apple MPS devices.
+- Validate the pipeline in a clean Linux Docker environment.
 
 ## Notes
 
-- Generated genomic files, model checkpoints, training logs, and experiment directories are excluded from version control.
+- Generated genomic files, model checkpoints, training logs, and experiment outputs are excluded from version control.
 - BEDTools must be installed separately from the Python dependencies.
-- Reproducibility and cross-platform compatibility are ongoing development goals.
+- The reference genome and BED input files must be downloaded separately.
+- Reproducibility and cross-platform compatibility remain ongoing development goals.

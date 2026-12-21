@@ -1,10 +1,14 @@
 # Python
 __pycache__/
+pytest_cache/
 *.py[cod]
 *.pyo
 .venv/
 venv/
 env/
+
+# VS Code
+.vscode/
 
 # Jupyter
 .ipynb_checkpoints/

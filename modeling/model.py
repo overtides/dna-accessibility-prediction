@@ -1,4 +1,6 @@
-# 1D CN for DNA sequence classification, based on Alexnet.
+# model.py 
+# 1D CNN for DNA sequence classification.
+
 import torch
 import torchvision
 import torchvision.datasets as datasets
@@ -44,22 +46,13 @@ class Net(nn.Module):
         self.fc2 = nn.Linear(250, 1)
 
     def forward(self, x):
-        # Layer 1
         x = self.pool1(F.relu(self.conv1(x)))
-
-        # Layer 2
         x = self.pool2(F.relu(self.conv2(x)))
-
-        # Layer 3
         x = self.pool3(F.relu(self.conv3(x)))
 
-        # Flatten for dense layers
         x = torch.flatten(x, 1)
 
-        # Layer 4
         x = F.relu(self.fc1(x))
-
-        # Layer 5
         x = torch.sigmoid(self.fc2(x))
 
         return x
