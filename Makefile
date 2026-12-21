@@ -5,6 +5,7 @@ clean:
 	rm -f temp_neg.bed
 	find . -type f \( -name '*_clipped*.bed' -o -name '*_raw.fa' -o -name 'exp*.fa' -o -name 'final*.fa' -o -name '*.fa.fai' -o -name '*.genome' \) -delete
 	find . -type d -name '__pycache__' -prune -exec rm -rf {} +
+	find . -type d -name 'pytest_cache' -prune -exec rm -rf {} +
 	find . -type d -name '.ipynb_checkpoints' -prune -exec rm -rf {} +
 
 # Remove all generated experiment outputs

@@ -1,18 +1,32 @@
-import torch
-from torch.utils.data import DataLoader, random_split
-from torch.utils.tensorboard import SummaryWriter
-from torch.utils.tensorboard.summary import hparams
-from model import Net
-from train import Train
-from dataset import SequenceDataset
+# grid_search.py
+# Run a grid search over CNN hyperparameters.
 
-def grid_search(seq_len, pos_file="final_pos.fa", neg_file="final_neg.fa"):
+import torch
+
+from torch.utils.data import DataLoader, random_split
+
+from modeling.model import Net
+from modeling.train import Train
+from modeling.custom_dataloader import SequenceDataset
+
+from preprocessing.sequence_processor import SequenceProcessor
+
+from paths import resolve_path
+
+
+def grid_search(pos_file="runs/final_pos.fa", neg_file="runs/final_neg.fa"):
+    pos_file = resolve_path(pos_file)
+    neg_file = resolve_path(neg_file)
+
+    seq_processor = SequenceProcessor()
+    seq_len = seq_processor.calculate_length([pos_file, neg_file])
+
     # Grid for hyperparameters
     learning_rates = [0.001, 0.01]
     batch_sizes = [32, 64]
     kernel_sizes = [5, 8]
 
-    # Load dataset
+    # Load dataset.
     dataset = SequenceDataset(pos_file=pos_file, neg_file=neg_file)
     total_length = len(dataset)
 
@@ -46,12 +60,12 @@ def grid_search(seq_len, pos_file="final_pos.fa", neg_file="final_neg.fa"):
                 # Build model
                 model = Net(seq_len=seq_len, kernel_size=ks)
 
-                # Adam Optimizer: adapt lr using running gradient averages
                 optimizer = torch.optim.Adam(model.parameters(), lr=lr)
 
-                # Trainer
-                trainer = Train(model=model, train_loader=train_loader, val_loader=validation_loader, optimizer=optimizer, num_epochs=5,
-                                device=device, exp_name=f"grid_search/{run_name}")
+                # Store TensorBoard logs under the project runs directory.
+                exp_name = f"grid_search/{run_name}"
+
+                trainer = Train(model=model, train_loader=train_loader, val_loader=validation_loader, optimizer=optimizer, num_epochs=5, device=device, exp_name=exp_name)
                 
                 # Log model graph
                 example_input = torch.zeros(1, 4, seq_len).to(device)
@@ -63,18 +77,13 @@ def grid_search(seq_len, pos_file="final_pos.fa", neg_file="final_neg.fa"):
                     val_loss, val_acc = trainer.val_epoch(epoch)
                     test_loss, test_acc = trainer.test_model(test_loader)
 
-                    # Log test metrics to TensorBoard
                     trainer.writer.add_scalar("Loss/test", test_loss, epoch)
                     trainer.writer.add_scalar("Acc/test", test_acc, epoch)
 
-                    # Save best model (if applicable)
                     trainer.save_best_model(test_acc, epoch, exp_name=run_name)
 
-                    # Log Confusion Matrix, recall/precision to TensorBoard
                     trainer.plot_confusion_matrix(test_loader, exp_name=run_name, epoch=epoch)
 
-
-                    # Epoch results
                     print(f"Epoch {epoch + 1}/{trainer.num_epochs}:"
                           f"Train loss: {train_loss:.4f}, Train acc: {train_acc:.4f} | "
                           f"Validation loss: {val_loss:.4f}, Validation acc: {val_acc:.4f} | "
@@ -90,5 +99,4 @@ def grid_search(seq_len, pos_file="final_pos.fa", neg_file="final_neg.fa"):
                 print(f"Run {run_name} complete. Final test accuracy: {test_acc:.4f}")
 
 if __name__ == "__main__":
-    # Must match calculated seq_len from main
-    grid_search(seq_len=374)
+    grid_search()
