@@ -120,6 +120,16 @@ The pipeline will preprocess genomic intervals, generate positive and negative D
 
 Generated FASTA files, BED files, model checkpoints, plots, and TensorBoard logs are stored in the `runs/` directory.
 
+## Testing
+
+Run the test suite from the project root:
+
+```bash
+pytest
+```
+
+Tests are located in the `tests/` directory.
+
 ## Repository Structure
 
 ```text
@@ -148,6 +158,7 @@ dna-accessibility-prediction/
 ├── frozen_backbone.py
 ├── requirements.txt
 ├── Makefile
+├── pytest.ini
 ├── .gitignore
 └── README.md
 ```
