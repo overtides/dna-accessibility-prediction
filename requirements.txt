@@ -5,3 +5,4 @@ scikit_learn==1.7.2
 torch==2.6.0
 torchvision==0.21.0
 tensorboard==2.22.0
+pytest==9.2.0
