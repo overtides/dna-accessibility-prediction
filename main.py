@@ -18,6 +18,7 @@ from Bio.Seq import Seq
 
 from sklearn.metrics import confusion_matrix, ConfusionMatrixDisplay
 
+from modeling.device import get_device
 from preprocessing.genomic_preprocessor import GenomicPreprocessor
 from experiment_pipeline import ExperimentPipeline
 from modeling.custom_dataloader import SequenceDataset
@@ -26,9 +27,6 @@ from modeling.train import Train
 
 from config import load_config, save_config, save_run_record
 from paths import RUNS_DIR, resolve_path
-
-# Uses CPU version of PyTorch by default
-device = torch.device("cpu")
 
 def get_sequences_from_bed(fasta_file, bed_file, out_fasta):
     fasta_file = resolve_path(fasta_file)
@@ -159,6 +157,7 @@ def set_seed(seed):
 
 def main(config_path=None):
     cfg = load_config(config_path)
+    device = get_device()
 
     print(f"Loaded config: {config_path}")
     print(f"Loaded seed: {cfg.seed}")
@@ -281,10 +280,10 @@ def main(config_path=None):
         else:
             val_loader = None
 
-        model = Net(seq_len=seq_len, kernel_size=exp.kernel_size)
+        model = Net(seq_len=seq_len, kernel_size=exp.kernel_size).to(device)
         optimizer = torch.optim.Adam(model.parameters(), lr=exp.learning_rate)
 
-        trainer = Train(model=model, train_loader=train_loader, val_loader=val_loader, optimizer=optimizer, num_epochs=exp.epochs, exp_name=exp_name)
+        trainer = Train(model=model, train_loader=train_loader, val_loader=val_loader, optimizer=optimizer, num_epochs=exp.epochs, device=device,exp_name=exp_name)
 
         test_input = torch.zeros(1, 4, seq_len).to(device)
         trainer.writer.add_graph(trainer.model, test_input)

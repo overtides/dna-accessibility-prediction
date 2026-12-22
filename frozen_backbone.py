@@ -20,6 +20,7 @@ from modeling.custom_dataloader import SequenceDataset
 
 from preprocessing.genomic_preprocessor import GenomicPreprocessor
 
+from modeling.device import get_device
 from main import pad_or_trim_fasta_biopython, balance_dataset
 from config import load_config, save_config, save_run_record
 from paths import RUNS_DIR, resolve_path
@@ -77,8 +78,9 @@ def main(config_path=None):
     EPOCHS = fz.epochs
     BATCH_SIZE = fz.batch_size
     LR = fz.learning_rate
-    device = torch.device("cpu")
-
+    
+    device = get_device()
+    
     RUNS_DIR.mkdir(parents=True, exist_ok=True)
     save_config(cfg, RUNS_DIR / f"{EXP_NAME}_config_used.json")
 
@@ -157,7 +159,7 @@ def main(config_path=None):
 
     # Load the pretrained convolutional weights.
     best_model = find_best_model("Experiment_1")
-    model = Net(seq_len=SEQ_LEN, kernel_size=KERNEL_SIZE)
+    model = Net(seq_len=SEQ_LEN, kernel_size=KERNEL_SIZE).to(device)
 
     state_dict = torch.load(best_model, map_location=device)
 

@@ -12,10 +12,14 @@ import matplotlib.pyplot as plt
 
 from torch.utils.tensorboard import SummaryWriter
 
+from modeling.device import get_device
 from paths import RUNS_DIR, resolve_path
 
 class Train:
-    def __init__(self, model, train_loader, val_loader, optimizer, num_epochs, device=torch.device("cpu"), exp_name="Experiment"):
+    def __init__(self, model, train_loader, val_loader, optimizer, num_epochs, device=None, exp_name="Experiment"):
+        if device is None:
+            device = get_device()
+
         self.model = model.to(device)
         self.train_loader = train_loader
         self.val_loader = val_loader
