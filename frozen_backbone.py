@@ -14,15 +14,13 @@ from modeling.model import Net
 from modeling.train import Train
 from modeling.custom_dataloader import SequenceDataset
 
-from preprocessing.negative_generator import NegativeGenerator
-from preprocessing.genome_manager import GenomeManager
+from preprocessing.genomic_preprocessor import GenomicPreprocessor
 
 from main import pad_or_trim_fasta_biopython, balance_dataset
 from paths import resolve_path
 
 
 def find_best_model(exp_name="Experiment_1"):
-    # Find the best checkpoint in the project runs directory.
     checkpoint_pattern = resolve_path(f"runs/best_{exp_name}_epoch*.pth")
     matches = glob.glob(str(checkpoint_pattern))
 
@@ -38,7 +36,6 @@ def find_best_model(exp_name="Experiment_1"):
     return best
 
 def main():
-    # Experiment configuration
     BED_FILE = resolve_path("ENCFF791XKF.bed")
     EXP_NAME = "FrozenBackbone"
     KERNEL_SIZE = 5
@@ -47,10 +44,9 @@ def main():
     LR = 0.001
     device = torch.device("cpu")
 
-    # Prepare chromosome sizes from the reference genome.
-    genome = GenomeManager("reference/hg38.fa")
-    genome.setup()
-    genome_file = genome.genome_file
+    preprocessor = GenomicPreprocessor("reference/hg38.fa")
+    preprocessor.setup()
+    genome_file = preprocessor.genome_file
 
     clipped_bed = resolve_path(f"runs/{BED_FILE.stem}_clipped{BED_FILE.suffix}")
 
@@ -60,20 +56,18 @@ def main():
         subprocess.run(["awk", awk_script, str(genome_file), str(BED_FILE)], stdout=out, check=True)
     print(f"Clipped bed file saved: {clipped_bed}")
 
-    # Extract positive DNA sequences.
     raw_fasta = resolve_path(f"runs/{BED_FILE.stem}_raw.fa")
 
     subprocess.run(
         [
             "bedtools", "getfasta",
-            "-fi", str(genome.genome),
+            "-fi", str(preprocessor.genome),
             "-bed", str(clipped_bed),
             "-fo", str(raw_fasta)
         ], check=True)
 
     print(f"FASTA saved: {raw_fasta}")
 
-    # Calculate the average sequence length.
     lengths = []
 
     for r in SeqIO.parse(str(raw_fasta), "fasta"):
@@ -85,26 +79,21 @@ def main():
     SEQ_LEN = int(sum(lengths) / len(lengths))
     print(f"New organ sequence length X = {SEQ_LEN}")
 
-    # Trim positive sequences.
     frozen_pos = resolve_path("runs/frozen_pos.fa")
     pad_or_trim_fasta_biopython(raw_fasta, frozen_pos, SEQ_LEN)
 
-    # Generate and extract negative sequences.
-    neg_gen = NegativeGenerator(genome_file)
-    neg_bed = neg_gen.generate_sliding_windows(clipped_bed, SEQ_LEN, max_negatives=6250)
+    neg_bed = preprocessor.generate_sliding_windows(clipped_bed, SEQ_LEN, max_negatives=6250)
 
     frozen_neg_raw = resolve_path("runs/frozen_neg_raw.fa")
-    neg_gen.extract_sequences(neg_bed, frozen_neg_raw, genome_fasta=genome.genome)
+    preprocessor.extract_sequences(neg_bed, frozen_neg_raw)
 
     frozen_neg = resolve_path("runs/frozen_neg.fa")
     pad_or_trim_fasta_biopython(frozen_neg_raw, frozen_neg, SEQ_LEN)
 
-    # Load and balance the dataset.
     dataset = SequenceDataset(pos_file=frozen_pos, neg_file=frozen_neg)
     dataset = balance_dataset(dataset, 6250)
     print(f"Balanced dataset size: {len(dataset)}")
 
-    # Split dataset into training, validation, and test subsets.
     total_length = len(dataset)
     train_length = int(0.7 * total_length)
     validation_length = int(0.15 * total_length)
@@ -118,14 +107,12 @@ def main():
     validation_dataset = splits[1]
     test_dataset = splits[2]
 
-    # Create dataloaders
     train_loader = DataLoader(train_dataset, batch_size=BATCH_SIZE, shuffle=True, num_workers=4)
     validation_loader = DataLoader(validation_dataset, batch_size=BATCH_SIZE, shuffle=False, num_workers=4)
     test_loader = DataLoader(test_dataset, batch_size=BATCH_SIZE, shuffle=False, num_workers=4)
 
     print(f"Train: {train_length}, Val: {validation_length}, Test: {test_length}")
 
-    # Load the pretrained convolutional weights.
     best_model = find_best_model("Experiment_1")
     model = Net(seq_len=SEQ_LEN, kernel_size=KERNEL_SIZE)
 
@@ -139,7 +126,6 @@ def main():
     model.load_state_dict(filtered_state_dict, strict=False)
     print(f"Loaded convolution weights from {best_model}")
 
-    # Freeze the convolutional backbone.
     frozen_layers = [model.conv1, model.pool1, model.conv2, model.pool2, model.conv3, model.pool3]
     
     for layer in frozen_layers:
@@ -162,19 +148,17 @@ def main():
 
     print("FC layers successfully reinitialized and unfrozen")
 
-    # Confirm trainable parameters.
     for name, param in model.named_parameters():
         print(f"{name}: requires_grad={param.requires_grad}")
 
     optimizer = torch.optim.Adam(filter(lambda p: p.requires_grad, model.parameters()), lr=LR)
 
-    trainer = Train(model=model, train_loader=train_loader, val_loader=validation_loader, optimizer=optimizer, num_epochs=EPOCHS, device=device, exp_name=EXP_NAME)
+    trainer = Train(model=model, train_loader=train_loader, val_loader=validation_loader, optimizer=optimizer, num_epochs=EPOCHS, device=device, 
+    exp_name=EXP_NAME)
     
-    # Log the model graph.
     example_input = torch.zeros(1, 4, SEQ_LEN).to(device)
     trainer.writer.add_graph(trainer.model, example_input)
 
-    # Train and evaluate the frozen-backbone model.
     for epoch in range(EPOCHS):
         train_loss, train_acc = trainer.train_epoch(epoch)
         val_loss, val_acc = trainer.val_epoch(epoch)
