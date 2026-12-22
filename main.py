@@ -154,6 +154,9 @@ def set_seed(seed):
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)
 
+    if torch.backends.mps.is_available():
+        torch.mps.manual_seed(seed)
+
 def main(config_path=None):
     cfg = load_config(config_path)
     set_seed(cfg.seed)
