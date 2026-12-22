@@ -119,6 +119,106 @@ python main.py
 The pipeline will preprocess genomic intervals, generate positive and negative DNA sequences, prepare datasets, and run the configured model experiments.
 
 Generated FASTA files, BED files, model checkpoints, plots, and TensorBoard logs are stored in the `runs/` directory.
+## Configuration
+
+Experiment settings are centralized in `config.py`. The project supports default configurations and optional JSON configuration files.
+
+### Configuration Options
+
+| Setting | Default | Description |
+|---|---|---|
+| `seed` | `None` | Random seed for reproducibility. |
+| `num_workers` | `4` | Number of data-loading workers. |
+| `beds` | 4 BED files | BED files used for standard experiments. |
+| `cross_tissue_beds` | 2 BED files | Training and testing BED files for the cross-tissue experiment. |
+
+### Preprocessing Settings
+
+Defined in `PreprocessingConfig`.
+
+| Setting | Default | Description |
+|---|---:|---|
+| `reference_genome` | `reference/hg38.fa` | Reference genome FASTA file. |
+| `max_positives` | `6250` | Maximum positive sequences per experiment. |
+| `max_negatives` | `6250` | Maximum negative windows per experiment. |
+| `balance_count` | `6250` | Maximum samples retained per class when balancing. |
+| `final_pos_total` | `25000` | Maximum combined positive sequences for experiments 1–4. |
+| `final_neg_total` | `25000` | Maximum combined negative sequences for experiments 1–4. |
+
+### Dataset Split Settings
+
+Defined in `SplitConfig`.
+
+| Setting | Default | Description |
+|---|---:|---|
+| `train` | `0.70` | Fraction allocated to training. |
+| `val` | `0.15` | Fraction allocated to validation. |
+| Test | `0.15` | Remaining fraction allocated to testing. |
+
+### Model Settings
+
+Defined in `ModelConfig`. Each experiment has its own configuration.
+
+| Setting | Default | Description |
+|---|---:|---|
+| `kernel_size` | `5` | CNN convolution kernel size. |
+| `learning_rate` | `0.001` | Optimizer learning rate. |
+| `batch_size` | `64` | Number of samples per batch. |
+| `epochs` | `5` | Number of training epochs. |
+
+The default experiment configurations are:
+
+| Experiment | Kernel Size | Learning Rate | Batch Size |
+|---|---:|---:|---:|
+| 1 | 5 | 0.001 | 64 |
+| 2 | 11 | 0.001 | 64 |
+| 3 | 5 | 0.01 | 64 |
+| 4 | 5 | 0.001 | 16 |
+| 5 (Cross-tissue) | 5 | 0.001 | 64 |
+
+### Frozen Backbone Settings
+
+Defined in `FrozenBackboneConfig`.
+
+| Setting | Default | Description |
+|---|---|---|
+| `bed_file` | `ENCFF791XKF.bed` | BED file used for the frozen-backbone experiment. |
+| `exp_name` | `FrozenBackbone` | Experiment name. |
+| `pretrained_exp_name` | `Experiment_1` | Experiment checkpoint used to initialize convolution weights. |
+| `kernel_size` | `5` | Kernel size, which must match the pretrained model. |
+| `learning_rate` | `0.001` | Optimizer learning rate. |
+| `batch_size` | `64` | Batch size. |
+| `epochs` | `5` | Number of training epochs. |
+
+### Loading Configuration
+
+By default, the project uses the settings defined in `config.py`:
+
+```python
+from config import load_config
+
+cfg = load_config()
+```
+
+To use a custom JSON configuration:
+
+```python
+cfg = load_config("config.json")
+```
+
+JSON files can specify only the settings that need to change. Unspecified settings retain their defaults. Invalid or unknown configuration keys raise an error.
+
+### Saving Configuration and Experiment Results
+
+The configuration can be saved as JSON:
+
+```python
+from config import save_config
+
+save_config(cfg, "runs/config.json")
+```
+
+Individual experiment results can also be recorded using `save_run_record()`. Run records include experiment settings, per-epoch metrics, a timestamp, and the Git commit hash.
 
 ## Testing
 
