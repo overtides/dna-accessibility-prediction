@@ -5,6 +5,9 @@ import argparse
 import glob
 import subprocess
 
+import random
+import numpy as np
+
 import torch
 import torch.nn as nn
 
@@ -21,6 +24,16 @@ from main import pad_or_trim_fasta_biopython, balance_dataset
 from config import load_config, save_config, save_run_record
 from paths import RUNS_DIR, resolve_path
 
+def set_seed(seed):
+    if seed is None:
+        return
+
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
 
 def find_best_model(exp_name="Experiment_1"):
     # Find the best checkpoint in the project runs directory.
@@ -42,6 +55,17 @@ def main(config_path=None):
     # Experiment configuration comes from the shared config (see config.py).
     cfg = load_config(config_path)
     fz = cfg.frozen
+    
+    set_seed(cfg.seed)
+
+    generator = torch.Generator()
+
+    if cfg.seed is not None:
+        generator.manual_seed(cfg.seed)
+
+    else:
+        generator.seed()
+
     pre_cfg = cfg.preprocessing
 
     BED_FILE = resolve_path(fz.bed_file)
@@ -104,7 +128,7 @@ def main(config_path=None):
     pad_or_trim_fasta_biopython(frozen_neg_raw, frozen_neg, SEQ_LEN)
 
     dataset = SequenceDataset(pos_file=frozen_pos, neg_file=frozen_neg)
-    dataset = balance_dataset(dataset, 6250)
+    dataset = balance_dataset(dataset, pre_cfg.balance_count)
     print(f"Balanced dataset size: {len(dataset)}")
 
     # Split dataset into training, validation, and test subsets.
@@ -115,14 +139,14 @@ def main(config_path=None):
 
     split_sizes = [train_length, validation_length, test_length]
 
-    splits = random_split(dataset, split_sizes)
+    splits = random_split(dataset, split_sizes, generator=generator)
 
     train_dataset = splits[0]
     validation_dataset = splits[1]
     test_dataset = splits[2]
 
     # Create dataloaders
-    train_loader = DataLoader(train_dataset, batch_size=BATCH_SIZE, shuffle=True, num_workers=cfg.num_workers)
+    train_loader = DataLoader(train_dataset, batch_size=BATCH_SIZE, shuffle=True, num_workers=cfg.num_workers, generator=generator)
     validation_loader = DataLoader(validation_dataset, batch_size=BATCH_SIZE, shuffle=False, num_workers=cfg.num_workers)
     test_loader = DataLoader(test_dataset, batch_size=BATCH_SIZE, shuffle=False, num_workers=cfg.num_workers)
 
