@@ -12,4 +12,4 @@ clean:
 clean-all: clean
 	find runs/ -mindepth 1 ! -name '.gitkeep' -delete
 	rm -f *.pth *.pt *.ckpt *.png
-	find . -type f \( -name '*.pth' -o -name '*.pt' -o -name '*.ckpt' -o -name '*.png' \) -delete
+	find . -type f \( -name '*.pth' -o -name '*.pt' -o -name '*.ckpt' -o -name '*.png' -o -name '*_clean*.bed' -o -name '*_neg_windows.bed' \) -delete

@@ -35,6 +35,9 @@ def set_seed(seed):
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)
 
+    if torch.backends.mps.is_available():
+        torch.mps.manual_seed(seed)
+
 def find_best_model(exp_name="Experiment_1"):
     # Find the best checkpoint in the project runs directory.
     checkpoint_pattern = resolve_path(f"runs/best_{exp_name}_epoch*.pth")
