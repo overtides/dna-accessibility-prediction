@@ -16,8 +16,7 @@ from Bio.Seq import Seq
 
 from sklearn.metrics import confusion_matrix, ConfusionMatrixDisplay
 
-from preprocessing.negative_generator import NegativeGenerator
-from preprocessing.genome_manager import GenomeManager
+from preprocessing.genomic_preprocessor import GenomicPreprocessor
 from experiment_pipeline import ExperimentPipeline
 from modeling.custom_dataloader import SequenceDataset
 from modeling.model import Net
@@ -47,7 +46,8 @@ def get_sequences_from_bed(fasta_file, bed_file, out_fasta):
             "-fi", str(fasta_file),
             "-bed", str(bed_file),
             "-fo", str(out_fasta)
-        ], check=True)
+        ],
+        check=True)
     
     print(f"FASTA saved: {out_fasta}")
 
@@ -105,31 +105,24 @@ def pad_or_trim_fasta_biopython(input_fasta, output_fasta, X):
     print(f"Padded/truncated {len(new_records)} sequences to length {X}: {output_fasta}")
 
 def balance_dataset(dataset, neg_count):
-    # Track positive and negative labels
     pos_indices = []
     neg_indices = []
 
     # Only care about label
     for i, (_, label) in enumerate(dataset):
         if label == 1:
-            # Add to positive
             pos_indices.append(i)
 
         else:
-            # Add to negative
             neg_indices.append(i)
 
-    # Randomly sample fixed number of and negative samples
     pos_indices = random.sample(pos_indices, min(len(pos_indices), neg_count))
     neg_indices = random.sample(neg_indices, min(len(neg_indices), neg_count))
 
-    # Combine positives and negatives
     balanced_indices = pos_indices + neg_indices
 
-    # Shuffle classes
     random.shuffle(balanced_indices)
 
-    # Return subset from original dataset using the shuffled classes
     return torch.utils.data.Subset(dataset, balanced_indices)
 
 
@@ -145,9 +138,9 @@ def main():
         "ENCFF678EOZ.bed"
     ]
 
-    genome = GenomeManager("reference/hg38.fa")
-    genome.setup()
-    genome_file = genome.genome_file
+    preprocessor = GenomicPreprocessor("reference/hg38.fa")
+    preprocessor.setup()
+    genome_file = preprocessor.genome_file
 
     clipped_beds = []
     raw_fastas = []
@@ -172,10 +165,10 @@ def main():
         raw_fasta = resolve_path(f"runs/{bed.stem}_raw.fa")
         raw_fastas.append(raw_fasta)
 
-        get_sequences_from_bed(genome.genome, clipped_bed, raw_fasta)
+        get_sequences_from_bed(preprocessor.genome, clipped_bed, raw_fasta)
 
     # Step 3: run experiments 1-4.
-    pipeline = ExperimentPipeline(genome.genome, genome_file, raw_fastas)
+    pipeline = ExperimentPipeline(preprocessor, raw_fastas)
 
     for i in range(4):
         X = pipeline.run(clipped_beds[i], i + 1, raw_fastas[i])
@@ -208,21 +201,19 @@ def main():
         raw_fasta = resolve_path(f"runs/{bed.stem}_raw.fa")
         exp5_fastas.append(raw_fasta)
 
-        get_sequences_from_bed(genome.genome, clipped_bed, raw_fasta)
+        get_sequences_from_bed(preprocessor.genome, clipped_bed, raw_fasta)
 
     blood_clipped, body_fluid_clipped = exp5_clipped
     blood_raw, body_fluid_raw = exp5_fastas
 
     # Step 6: generate negative sequences for Exp5.
-    neg_gen = NegativeGenerator(genome_file)
-
-    exp5_neg_bed = neg_gen.generate_sliding_windows(clean_bed=blood_clipped, X=X, max_negatives=6250)
+    exp5_neg_bed = preprocessor.generate_sliding_windows(clean_bed=blood_clipped, X=X, max_negatives=6250)
     exp5_neg_fasta = resolve_path("runs/exp5_neg_raw.fa")
-    neg_gen.extract_sequences(exp5_neg_bed, exp5_neg_fasta, genome.genome)
+    preprocessor.extract_sequences(exp5_neg_bed, exp5_neg_fasta)
 
-    exp5_test_neg_bed = neg_gen.generate_sliding_windows(clean_bed=body_fluid_clipped, X=X, max_negatives=6250)
+    exp5_test_neg_bed = preprocessor.generate_sliding_windows(clean_bed=body_fluid_clipped, X=X, max_negatives=6250)
     exp5_test_neg_fasta = resolve_path("runs/exp5_test_neg_raw.fa")
-    neg_gen.extract_sequences(exp5_test_neg_bed, exp5_test_neg_fasta, genome.genome)
+    preprocessor.extract_sequences(exp5_test_neg_bed, exp5_test_neg_fasta)
 
     # Step 7: pad or trim Exp5 sequences to length X.
     pad_or_trim_fasta_biopython(blood_raw, "runs/exp5_pos.fa", X)
