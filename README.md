@@ -109,16 +109,30 @@ Place all six BED files in the project root directory.
 
 ## Running the Pipeline
 
-After installing dependencies and placing the required input files in their expected locations, activate the Conda environment and run:
+After installing dependencies and placing the required input files in their expected locations, activate the Conda environment:
 
 ```bash
 conda activate dna-accessibility
+```
+
+Run the pipeline using the default configurations defined in `config.py`:
+
+```bash
 python main.py
 ```
 
+To run the pipeline with a custom JSON configuration file, use the `--config` argument:
+
+```bash
+python main.py --config config.json
+```
+
+The JSON file can override the default settings defined in `config.py`. Any settings not specified in the JSON file retain their default values.
+
 The pipeline will preprocess genomic intervals, generate positive and negative DNA sequences, prepare datasets, and run the configured model experiments.
 
-Generated FASTA files, BED files, model checkpoints, plots, and TensorBoard logs are stored in the `runs/` directory.
+The configuration loaded for each run is saved to `runs/config_used.json`. Generated FASTA files, BED files, model checkpoints, plots, and TensorBoard logs are stored in the `runs/` directory.
+
 ## Configuration
 
 Experiment settings are centralized in `config.py`. The project supports default configurations and optional JSON configuration files.
@@ -192,6 +206,8 @@ Defined in `FrozenBackboneConfig`.
 
 ### Loading Configuration
 
+The pipeline loads its configuration through `load_config()` in `config.py`.
+
 By default, the project uses the settings defined in `config.py`:
 
 ```python
@@ -200,13 +216,27 @@ from config import load_config
 cfg = load_config()
 ```
 
-To use a custom JSON configuration:
+To load settings from a custom JSON configuration file:
 
 ```python
+from config import load_config
+
 cfg = load_config("config.json")
 ```
 
 JSON files can specify only the settings that need to change. Unspecified settings retain their defaults. Invalid or unknown configuration keys raise an error.
+
+These examples demonstrate how to load configurations when using the configuration module directly in Python. To run the pipeline from the command line, use:
+
+```bash
+# Run with defaults from config.py
+python main.py
+
+# Run with settings from config.json
+python main.py --config config.json
+```
+
+The configuration loaded for each pipeline run is saved to `runs/config_used.json`.
 
 ### Saving Configuration and Experiment Results
 
@@ -236,13 +266,11 @@ Tests are located in the `tests/` directory.
 dna-accessibility-prediction/
 ├── preprocessing/
 │   ├── __init__.py
-│   ├── bed_processor.py
-│   ├── genome_manager.py
-│   ├── negative_generator.py
+│   ├── genomic_preprocessor.py
 │   └── sequence_processor.py
 ├── modeling/
 │   ├── __init__.py
-│   ├── dataset.py
+│   ├── custom_dataloader.py
 │   ├── model.py
 │   └── train.py
 ├── reference/
@@ -256,12 +284,16 @@ dna-accessibility-prediction/
 ├── experiment_pipeline.py
 ├── grid_search.py
 ├── frozen_backbone.py
+├── config.py
+├── config.json
 ├── requirements.txt
 ├── Makefile
 ├── pytest.ini
 ├── .gitignore
 └── README.md
 ```
+
+The `reference/` directory is used for the hg38 reference genome. The `runs/` directory stores generated datasets, model checkpoints, plots, configuration snapshots, and experiment records. These generated files are excluded from version control.
 
 ## Cleanup
 

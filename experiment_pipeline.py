@@ -7,8 +7,9 @@ from paths import resolve_path
 
 
 class ExperimentPipeline:
-    def __init__(self, preprocessor, reference_fastas):
+    def __init__(self, preprocessor, reference_fastas, pre_cfg):
         self.pre = preprocessor
+        self.cfg = pre_cfg
         self.seq = SequenceProcessor()
 
         self.X = self.seq.calculate_length(reference_fastas)
@@ -20,10 +21,10 @@ class ExperimentPipeline:
         
         # Store experiment outputs in the project runs directory.
         pos_fasta = resolve_path(f"runs/exp{exp_id}_pos.fa")
-        self.seq.trim_and_filter(raw_fasta, pos_fasta, self.X, max_sequences=6250)
+        self.seq.trim_and_filter(raw_fasta, pos_fasta, self.X, max_sequences=self.cfg.max_positives)
         self.seq.verify(pos_fasta, self.X)
 
-        neg_bed = self.pre.generate_sliding_windows(clean_bed, self.X, max_negatives=6250)
+        neg_bed = self.pre.generate_sliding_windows(clean_bed, self.X, max_negatives=self.cfg.max_negatives)
         neg_fasta = resolve_path(f"runs/exp{exp_id}_neg.fa")
         self.pre.extract_sequences(neg_bed, neg_fasta)
         
@@ -31,20 +32,20 @@ class ExperimentPipeline:
         return self.X
 
     def cross_tissue_run(self, train_bed, train_fasta, test_fasta, exp_id):
-        print(f"\n--------- Cross-Tissue Experiment [#5] ---------")
+        print(f"\n--------- Cross-Tissue Experiment {exp_id} ---------")
 
         clean_bed = self.pre.clean_bed(train_bed)
         pos_fasta = resolve_path(f"runs/exp{exp_id}_pos.fa")
-        self.seq.trim_and_filter(train_fasta, pos_fasta, self.X, max_sequences=6250)
+        self.seq.trim_and_filter(train_fasta, pos_fasta, self.X, max_sequences=self.cfg.max_positives)
         self.seq.verify(pos_fasta, self.X)
 
-        neg_bed = self.pre.generate_sliding_windows(clean_bed, self.X, max_negatives=6250)
+        neg_bed = self.pre.generate_sliding_windows(clean_bed, self.X, max_negatives=self.cfg.max_negatives)
         neg_fasta = resolve_path(f"runs/exp{exp_id}_neg.fa")
         self.pre.extract_sequences(neg_bed, neg_fasta)
 
         test_pos = resolve_path(f"runs/exp{exp_id}_test_pos.fa")
-        self.seq.trim_and_filter(test_fasta, test_pos, self.X, max_sequences=6250)
+        self.seq.trim_and_filter(test_fasta, test_pos, self.X, max_sequences=self.cfg.max_positives)
         self.seq.verify(test_pos, self.X)
 
-        print("Experiment 5 complete.")
+        print(f"Experiment {exp_id} complete.")
         return pos_fasta, neg_fasta, test_pos
