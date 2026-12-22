@@ -238,6 +238,23 @@ python main.py --config config.json
 
 The configuration loaded for each pipeline run is saved to `runs/config_used.json`.
 
+### Reproducibility with Random Seeds
+
+The configuration supports an optional `seed` value to control randomness during dataset sampling, splitting, and model initialization.
+
+Set the seed in your JSON configuration:
+
+```json
+{
+  "seed": 1
+}
+```
+
+- An integer (e.g., `1`) sets a fixed random seed for reproducible runs.
+- `null` or omitting the field leaves the seed unset, so results may vary between runs.
+
+The seed is applied to Python, NumPy, and PyTorch random number generators.
+
 ### Saving Configuration and Experiment Results
 
 The configuration can be saved as JSON:
@@ -326,10 +343,10 @@ The project has completed an initial model implementation and is undergoing furt
 - Project-relative path configuration.
 - Organized preprocessing and modeling modules into Python packages.
 - Initial automated tests for path handling.
+- Added random seed control for reproducibility.
 
 ### Planned Improvements
 
-- Add random seed control for reproducibility.
 - Improve model checkpoint selection and evaluation.
 - Generate final evaluation metrics using the best model checkpoint.
 - Prevent genomic data leakage during dataset splitting.

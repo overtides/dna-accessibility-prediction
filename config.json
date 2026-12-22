@@ -1,5 +1,5 @@
 {
-  "seed": null,
+  "seed": 1,
   "num_workers": 4,
   "beds": [
     "ENCFF742CTJ.bed",

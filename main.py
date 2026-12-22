@@ -7,6 +7,7 @@ import subprocess
 import torch
 import torch.nn as nn
 
+import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -142,9 +143,28 @@ def balance_dataset(dataset, neg_count):
     # Return subset from original dataset using the shuffled classes
     return torch.utils.data.Subset(dataset, balanced_indices)
 
+def set_seed(seed):
+    if seed is None:
+        return
+
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
 
 def main(config_path=None):
     cfg = load_config(config_path)
+    set_seed(cfg.seed)
+
+    generator = torch.Generator()
+
+    if cfg.seed is not None:
+        generator.manual_seed(cfg.seed)
+
+    else:
+        generator.seed()
 
     RUNS_DIR.mkdir(parents=True, exist_ok=True)
     save_config(cfg, RUNS_DIR / "config_used.json")
@@ -229,7 +249,7 @@ def main(config_path=None):
     val_len = int(cfg.split.val * total_len)
     test_len = total_len - train_len - val_len
 
-    train_dataset, val_dataset, test_dataset = random_split(dataset, [train_len, val_len, test_len])
+    train_dataset, val_dataset, test_dataset = random_split(dataset, [train_len, val_len, test_len], generator=generator)
 
     # Step 9: train and evaluate models (settings come from cfg.experiments).
     for i, exp in enumerate(cfg.experiments, 1):
@@ -245,7 +265,7 @@ def main(config_path=None):
             val_data = None
             test_data = exp5_test_dataset
 
-        train_loader = DataLoader(train_data, batch_size=exp.batch_size, shuffle=True, num_workers=cfg.num_workers)
+        train_loader = DataLoader(train_data, batch_size=exp.batch_size, shuffle=True, num_workers=cfg.num_workers, generator=generator)
         test_loader = DataLoader(test_data, batch_size=exp.batch_size, shuffle=False, num_workers=cfg.num_workers)
 
         if val_data is not None:
@@ -299,11 +319,21 @@ def main(config_path=None):
             trainer.graph_metrics(exp_name=f"Experiment {i}")
             trainer.plot_confusion_matrix(test_loader, exp_name=f"Experiment {i}", epoch=epoch)
 
-    # Save this experiment's settings next to its results.
-    save_run_record(RUNS_DIR / f"{exp_name}_results.json", cfg, i, exp_name, history, extra={**vars(exp), "seq_len": seq_len, "cross_tissue": i > n_standard},)
+        # Save this experiment's settings next to its results.
+        save_run_record(
+            RUNS_DIR / f"{exp_name}_results.json",
+            cfg,
+            i,
+            exp_name,
+            history,
+            extra={
+                **vars(exp),
+                "seq_len": seq_len,
+                "cross_tissue": i > n_standard
+            },
+        )
 
-    trainer.writer.close()
-
+        trainer.writer.close()
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run the DNA accessibility prediction pipeline.")
