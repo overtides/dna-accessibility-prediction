@@ -1,0 +1,67 @@
+{
+  "seed": null,
+  "num_workers": 4,
+  "beds": [
+    "ENCFF742CTJ.bed",
+    "ENCFF351SNL.bed",
+    "ENCFF990FZY.bed",
+    "ENCFF678EOZ.bed"
+  ],
+  "cross_tissue_beds": [
+    "ENCFF838MJD.bed",
+    "ENCFF478ZBE.bed"
+  ],
+  "preprocessing": {
+    "reference_genome": "reference/hg38.fa",
+    "max_positives": 6250,
+    "max_negatives": 6250,
+    "balance_count": 6250,
+    "final_pos_total": 25000,
+    "final_neg_total": 25000
+  },
+  "split": {
+    "train": 0.7,
+    "val": 0.15
+  },
+  "experiments": [
+    {
+      "kernel_size": 5,
+      "learning_rate": 0.001,
+      "batch_size": 64,
+      "epochs": 5
+    },
+    {
+      "kernel_size": 11,
+      "learning_rate": 0.001,
+      "batch_size": 64,
+      "epochs": 5
+    },
+    {
+      "kernel_size": 5,
+      "learning_rate": 0.01,
+      "batch_size": 64,
+      "epochs": 5
+    },
+    {
+      "kernel_size": 5,
+      "learning_rate": 0.001,
+      "batch_size": 16,
+      "epochs": 5
+    },
+    {
+      "kernel_size": 5,
+      "learning_rate": 0.001,
+      "batch_size": 64,
+      "epochs": 5
+    }
+  ],
+  "frozen": {
+    "bed_file": "ENCFF791XKF.bed",
+    "exp_name": "FrozenBackbone",
+    "pretrained_exp_name": "Experiment_1",
+    "kernel_size": 5,
+    "learning_rate": 0.001,
+    "batch_size": 64,
+    "epochs": 5
+  }
+}

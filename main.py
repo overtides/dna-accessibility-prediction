@@ -1,6 +1,7 @@
 # main.py
 # Coordinates the DNA accessibility prediction pipeline, including genomic preprocessing, dataset preparation, model training, and evaluation.
 
+import argparse
 import random
 import subprocess
 import torch
@@ -22,6 +23,7 @@ from modeling.custom_dataloader import SequenceDataset
 from modeling.model import Net
 from modeling.train import Train
 
+from config import load_config, save_config, save_run_record
 from paths import RUNS_DIR, resolve_path
 
 # Uses CPU version of PyTorch by default
@@ -46,10 +48,18 @@ def get_sequences_from_bed(fasta_file, bed_file, out_fasta):
             "-fi", str(fasta_file),
             "-bed", str(bed_file),
             "-fo", str(out_fasta)
-        ],
-        check=True)
+        ], check=True)
     
     print(f"FASTA saved: {out_fasta}")
+
+def clip_bed_and_extract(bed_file, preprocessor):
+    clipped_bed = preprocessor.clean_bed(bed_file)
+
+    raw_fasta = resolve_path(f"runs/{resolve_path(bed_file).stem}_raw.fa")
+
+    preprocessor.extract_sequences(clipped_bed, raw_fasta)
+
+    return clipped_bed, raw_fasta
 
 def create_final_dataset(exp_count=4, pos_total=25000, neg_total=25000):
     final_pos = []
@@ -105,113 +115,84 @@ def pad_or_trim_fasta_biopython(input_fasta, output_fasta, X):
     print(f"Padded/truncated {len(new_records)} sequences to length {X}: {output_fasta}")
 
 def balance_dataset(dataset, neg_count):
+    # Track positive and negative labels
     pos_indices = []
     neg_indices = []
 
     # Only care about label
     for i, (_, label) in enumerate(dataset):
         if label == 1:
+            # Add to positive
             pos_indices.append(i)
 
         else:
+            # Add to negative
             neg_indices.append(i)
 
+    # Randomly sample fixed number of and negative samples
     pos_indices = random.sample(pos_indices, min(len(pos_indices), neg_count))
     neg_indices = random.sample(neg_indices, min(len(neg_indices), neg_count))
 
+    # Combine positives and negatives
     balanced_indices = pos_indices + neg_indices
 
+    # Shuffle classes
     random.shuffle(balanced_indices)
 
+    # Return subset from original dataset using the shuffled classes
     return torch.utils.data.Subset(dataset, balanced_indices)
 
 
-def main():
+def main(config_path=None):
+    cfg = load_config(config_path)
+
     RUNS_DIR.mkdir(parents=True, exist_ok=True)
+    save_config(cfg, RUNS_DIR / "config_used.json")
 
-    # Step 1: prepare BED files and reference genome.
+    pre_cfg = cfg.preprocessing
 
-    beds = [
-        "ENCFF742CTJ.bed",
-        "ENCFF351SNL.bed",
-        "ENCFF990FZY.bed",
-        "ENCFF678EOZ.bed"
-    ]
-
-    preprocessor = GenomicPreprocessor("reference/hg38.fa")
+    # Step 1: prepare reference genome.
+    preprocessor = GenomicPreprocessor(pre_cfg.reference_genome)
     preprocessor.setup()
-    genome_file = preprocessor.genome_file
 
+    # Step 2: clip BED files and generate FASTA sequences.
     clipped_beds = []
     raw_fastas = []
 
-    # Step 2: clip BED files and generate FASTA sequences.
-    for bed in beds:
-        bed = resolve_path(bed)
-
-        if not bed.is_file():
-            raise FileNotFoundError(f"BED file not found: {bed}")
-
-        clipped_bed = resolve_path(f"runs/{bed.stem}_clipped.bed")
+    for bed in cfg.beds:
+        clipped_bed, raw_fasta = clip_bed_and_extract(bed, preprocessor)
         clipped_beds.append(clipped_bed)
-
-        awk_script = ('NR==FNR {len[$1]=$2; next} $3>len[$1] {$3=len[$1]} $2<len[$1]')
-
-        with clipped_bed.open("w") as out:
-            subprocess.run(["awk", awk_script, str(genome_file), str(bed)], stdout=out, check=True)
-
-        print(f"Clipped BED saved: {clipped_bed}")
-
-        raw_fasta = resolve_path(f"runs/{bed.stem}_raw.fa")
         raw_fastas.append(raw_fasta)
 
-        get_sequences_from_bed(preprocessor.genome, clipped_bed, raw_fasta)
+    # Step 3: run experiments 1-N (one per BED).
+    n_standard = len(cfg.beds)
+    pipeline = ExperimentPipeline(preprocessor, raw_fastas, pre_cfg)
 
-    # Step 3: run experiments 1-4.
-    pipeline = ExperimentPipeline(preprocessor, raw_fastas)
-
-    for i in range(4):
+    for i in range(n_standard):
         X = pipeline.run(clipped_beds[i], i + 1, raw_fastas[i])
         print(f"Experiment {i + 1} used trimming length X = {X}")
 
     # Step 4: create final dataset.
-    create_final_dataset()
+    create_final_dataset(exp_count=n_standard, pos_total=pre_cfg.final_pos_total, neg_total=pre_cfg.final_neg_total)
 
     # Step 5: prepare cross-tissue experiment.
-    exp5_beds = ["ENCFF838MJD.bed", "ENCFF478ZBE.bed"]
     exp5_clipped = []
     exp5_fastas = []
 
-    for bed in exp5_beds:
-        bed = resolve_path(bed)
-
-        if not bed.is_file():
-            raise FileNotFoundError(f"BED file not found: {bed}")
-
-        clipped_bed = resolve_path(f"runs/{bed.stem}_clipped.bed")
+    for bed in cfg.cross_tissue_beds:
+        clipped_bed, raw_fasta = clip_bed_and_extract(bed, preprocessor)
         exp5_clipped.append(clipped_bed)
-
-        awk_script = ('NR==FNR {len[$1]=$2; next} $3>len[$1] {$3=len[$1]} $2<len[$1]')
-
-        with clipped_bed.open("w") as out:
-            subprocess.run(["awk", awk_script, str(genome_file), str(bed)], stdout=out, check=True)
-
-        print(f"Clipped BED saved: {clipped_bed}")
-
-        raw_fasta = resolve_path(f"runs/{bed.stem}_raw.fa")
         exp5_fastas.append(raw_fasta)
-
-        get_sequences_from_bed(preprocessor.genome, clipped_bed, raw_fasta)
 
     blood_clipped, body_fluid_clipped = exp5_clipped
     blood_raw, body_fluid_raw = exp5_fastas
 
     # Step 6: generate negative sequences for Exp5.
-    exp5_neg_bed = preprocessor.generate_sliding_windows(clean_bed=blood_clipped, X=X, max_negatives=6250)
+    exp5_neg_bed = preprocessor.generate_sliding_windows(clean_bed=blood_clipped, X=X, max_negatives=pre_cfg.max_negatives)
     exp5_neg_fasta = resolve_path("runs/exp5_neg_raw.fa")
     preprocessor.extract_sequences(exp5_neg_bed, exp5_neg_fasta)
 
-    exp5_test_neg_bed = preprocessor.generate_sliding_windows(clean_bed=body_fluid_clipped, X=X, max_negatives=6250)
+    exp5_test_neg_bed = preprocessor.generate_sliding_windows(clean_bed=body_fluid_clipped, X=X, max_negatives=pre_cfg.max_negatives)
     exp5_test_neg_fasta = resolve_path("runs/exp5_test_neg_raw.fa")
     preprocessor.extract_sequences(exp5_test_neg_bed, exp5_test_neg_fasta)
 
@@ -234,8 +215,8 @@ def main():
     exp5_train_dataset = SequenceDataset(pos_file=resolve_path("runs/exp5_pos.fa"), neg_file=resolve_path("runs/exp5_neg.fa"))
     exp5_test_dataset = SequenceDataset(pos_file=resolve_path("runs/exp5_test_pos.fa"), neg_file=resolve_path("runs/exp5_test_neg.fa"))
 
-    exp5_train_dataset = balance_dataset(exp5_train_dataset, min(6250, len(exp5_train_dataset)))
-    exp5_test_dataset = balance_dataset(exp5_test_dataset, min(6250, len(exp5_test_dataset)))
+    exp5_train_dataset = balance_dataset(exp5_train_dataset, min(pre_cfg.balance_count, len(exp5_train_dataset)))
+    exp5_test_dataset = balance_dataset(exp5_test_dataset, min(pre_cfg.balance_count, len(exp5_test_dataset)))
     
     print("Exp5 train size:", len(exp5_train_dataset))
     print("Exp5 test size:", len(exp5_test_dataset))
@@ -244,27 +225,19 @@ def main():
 
     # Splits dataset into train/val/test
     total_len = len(dataset)
-    train_len = int(0.7 * total_len)
-    val_len = int(0.15 * total_len)
+    train_len = int(cfg.split.train * total_len)
+    val_len = int(cfg.split.val * total_len)
     test_len = total_len - train_len - val_len
 
     train_dataset, val_dataset, test_dataset = random_split(dataset, [train_len, val_len, test_len])
 
-    # Step 9: experiment hyperparameters.
-    exp_config = [
-        {"kernel_size": 5, "learning_rate": 0.001, "batch_size": 64},
-        {"kernel_size": 11, "learning_rate": 0.001, "batch_size": 64},
-        {"kernel_size": 5, "learning_rate": 0.01, "batch_size": 64},
-        {"kernel_size": 5, "learning_rate": 0.001, "batch_size": 16},
-        {"kernel_size": 5, "learning_rate": 0.001, "batch_size": 64}
-    ]
-
-    # Step 10: train and evaluate models.
-    for i, config in enumerate(exp_config, 1):
+    # Step 9: train and evaluate models (settings come from cfg.experiments).
+    for i, exp in enumerate(cfg.experiments, 1):
+        exp_name = f"Experiment_{i}"
         print(f"=== Experiment {i} ===")
         seq_len = X
 
-        if i <= 4:
+        if i <= n_standard:
             train_data, val_data, test_data = train_dataset, val_dataset, test_dataset
 
         else:
@@ -272,28 +245,32 @@ def main():
             val_data = None
             test_data = exp5_test_dataset
 
-        train_loader = DataLoader(train_data, batch_size=config["batch_size"], shuffle=True, num_workers=4)
-        test_loader = DataLoader(test_data, batch_size=config["batch_size"], shuffle=False, num_workers=4)
+        train_loader = DataLoader(train_data, batch_size=exp.batch_size, shuffle=True, num_workers=cfg.num_workers)
+        test_loader = DataLoader(test_data, batch_size=exp.batch_size, shuffle=False, num_workers=cfg.num_workers)
 
         if val_data is not None:
-            val_loader = DataLoader(val_data, batch_size=config["batch_size"], shuffle=False, num_workers=4)
+            val_loader = DataLoader(val_data, batch_size=exp.batch_size, shuffle=False, num_workers=cfg.num_workers)
 
         else:
             val_loader = None
 
-        model = Net(seq_len=seq_len, kernel_size=config["kernel_size"])
-        optimizer = torch.optim.Adam(model.parameters(), lr=config["learning_rate"])
+        model = Net(seq_len=seq_len, kernel_size=exp.kernel_size)
+        optimizer = torch.optim.Adam(model.parameters(), lr=exp.learning_rate)
 
-        trainer = Train(model=model, train_loader=train_loader, val_loader=val_loader, optimizer=optimizer, num_epochs=5, exp_name=f"Experiment_{i}")
+        trainer = Train(model=model, train_loader=train_loader, val_loader=val_loader, optimizer=optimizer, num_epochs=exp.epochs, exp_name=exp_name)
 
         test_input = torch.zeros(1, 4, seq_len).to(device)
         trainer.writer.add_graph(trainer.model, test_input)
 
+        history = []
+
         for epoch in range(trainer.num_epochs):
             train_loss, train_acc = trainer.train_epoch(epoch)
+            record = {"epoch": epoch + 1, "train_loss": train_loss, "train_acc": train_acc}
 
             if val_loader is not None:
                 val_loss, val_acc = trainer.val_epoch(epoch)
+                record.update(val_loss=val_loss, val_acc=val_acc)
                 print(
                     f"Epoch {epoch + 1}/{trainer.num_epochs} - "
                     f"Train loss: {train_loss:.4f}, "
@@ -310,9 +287,11 @@ def main():
                 )
 
             test_loss, test_acc = trainer.test_model(test_loader)
+            record.update(test_loss=test_loss, test_acc=test_acc)
+            history.append(record)
             print(f"Test loss: {test_loss:.4f}, Test acc: {test_acc:.4f}")
 
-            trainer.save_best_model(test_acc, epoch, exp_name=f"Experiment_{i}")
+            trainer.save_best_model(test_acc, epoch, exp_name=exp_name)
 
             trainer.writer.add_scalar("Loss/test", test_loss, epoch)
             trainer.writer.add_scalar("Accuracy/test", test_acc, epoch)
@@ -320,8 +299,15 @@ def main():
             trainer.graph_metrics(exp_name=f"Experiment {i}")
             trainer.plot_confusion_matrix(test_loader, exp_name=f"Experiment {i}", epoch=epoch)
 
+    # Save this experiment's settings next to its results.
+    save_run_record(RUNS_DIR / f"{exp_name}_results.json", cfg, i, exp_name, history, extra={**vars(exp), "seq_len": seq_len, "cross_tissue": i > n_standard},)
+
     trainer.writer.close()
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Run the DNA accessibility prediction pipeline.")
+    parser.add_argument("--config", default=None, help="Path to a JSON config file (defaults are used if omitted).")
+    args = parser.parse_args()
+
+    main(args.config)
