@@ -20,8 +20,8 @@
     "final_neg_total": 25000
   },
   "split": {
-    "train": 0.7,
-    "val": 0.15
+    "val_chroms": ["chr11", "chr12", "chr13"],
+    "test_chroms": ["chr8", "chr9", "chr10"]
   },
   "experiments": [
     {

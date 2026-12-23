@@ -7,6 +7,7 @@ from unittest.mock import Mock
 
 import pytest
 import torch
+from torch.utils.data import Subset
 
 import frozen_backbone
 
@@ -77,7 +78,10 @@ def test_main_rejects_empty_extracted_fasta(tmp_path, monkeypatch):
             max_negatives=10,
             balance_count=10,
         ),
-        split=SimpleNamespace(train=0.7, val=0.15),
+        split=SimpleNamespace(
+            val_chroms=["chr11"],
+            test_chroms=["chr8"],
+        ),
         num_workers=0,
     )
 
@@ -145,7 +149,10 @@ def test_main_loads_config_and_starts_preprocessing(tmp_path, monkeypatch):
             max_negatives=10,
             balance_count=10,
         ),
-        split=SimpleNamespace(train=0.7, val=0.15),
+        split=SimpleNamespace(
+            val_chroms=["chr11"],
+            test_chroms=["chr8"],
+        ),
         num_workers=0,
     )
 
@@ -190,13 +197,23 @@ def test_main_loads_config_and_starts_preprocessing(tmp_path, monkeypatch):
         fake_subprocess_run,
     )
 
+    def fake_parse(fasta_file, *args, **kwargs):
+        if "frozen_pos" in str(fasta_file):
+            records = [
+                SimpleNamespace(id="chr1:0-100", seq="A" * 100),
+                SimpleNamespace(id="chr11:0-100", seq="C" * 100),
+            ]
+        else:
+            records = [
+                SimpleNamespace(id="chr2:0-100", seq="G" * 100),
+                SimpleNamespace(id="chr8:0-100", seq="T" * 100),
+            ]
+        return iter(records)
+
     monkeypatch.setattr(
         frozen_backbone.SeqIO,
         "parse",
-        lambda *args, **kwargs: iter([
-            SimpleNamespace(seq="A" * 100),
-            SimpleNamespace(seq="C" * 100),
-        ]),
+        fake_parse,
     )
 
     pad_mock = Mock()
@@ -222,7 +239,7 @@ def test_main_loads_config_and_starts_preprocessing(tmp_path, monkeypatch):
     monkeypatch.setattr(
         frozen_backbone,
         "balance_dataset",
-        lambda dataset, count: dataset,
+        lambda dataset, count: Subset(dataset, list(range(len(dataset)))),
     )
 
     find_model_mock = Mock(return_value="checkpoint.pth")

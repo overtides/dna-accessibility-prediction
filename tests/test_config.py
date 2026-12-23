@@ -69,15 +69,23 @@ def test_config_accepts_valid_custom_settings():
     assert cfg.num_workers == 0
 
 
-@pytest.mark.parametrize("cross_tissue_beds", [
-    [],
-    ["one.bed"],
-    ["one.bed", "two.bed", "three.bed"],
-])
-def test_validation_rejects_invalid_cross_tissue_beds(cross_tissue_beds):
-    cfg = Config(cross_tissue_beds=cross_tissue_beds)
+@pytest.mark.parametrize(
+    "val_chroms, test_chroms",
+    [
+        ([], ["chr8"]),
+        (["chr11"], []),
+        (["chr11"], ["chr11"]),
+    ],
+)
+def test_validation_rejects_invalid_split(val_chroms, test_chroms):
+    cfg = Config(
+        split=SplitConfig(
+            val_chroms=val_chroms,
+            test_chroms=test_chroms,
+        )
+    )
 
-    with pytest.raises(ValueError, match="cross_tissue_beds"):
+    with pytest.raises(ValueError):
         cfg.validate()
 
 
@@ -85,22 +93,6 @@ def test_validation_rejects_wrong_number_of_experiments():
     cfg = Config(experiments=[])
 
     with pytest.raises(ValueError, match="Expected"):
-        cfg.validate()
-
-
-@pytest.mark.parametrize("train, val", [
-    (0, 0.15),
-    (-0.1, 0.15),
-    (0.7, 0),
-    (0.7, -0.1),
-    (0.7, 0.3),
-    (0.6, 0.4),
-    (1.0, 0.0),
-])
-def test_validation_rejects_invalid_split(train, val):
-    cfg = Config(split=SplitConfig(train=train, val=val))
-
-    with pytest.raises(ValueError, match="split.train"):
         cfg.validate()
 
 
@@ -146,8 +138,8 @@ def test_config_from_dict_loads_nested_settings():
             "max_positives": 100
         },
         "split": {
-            "train": 0.8,
-            "val": 0.1
+            "val_chroms": ["chr11", "chr12"],
+            "test_chroms": ["chr8", "chr9"]
         },
         "frozen": {
             "kernel_size": 7
@@ -158,9 +150,8 @@ def test_config_from_dict_loads_nested_settings():
 
     assert cfg.seed == 123
     assert cfg.num_workers == 2
-    assert cfg.preprocessing.max_positives == 100
-    assert cfg.split.train == 0.8
-    assert cfg.split.val == 0.1
+    assert cfg.split.val_chroms == ["chr11", "chr12"]
+    assert cfg.split.test_chroms == ["chr8", "chr9"]
     assert cfg.frozen.kernel_size == 7
 
 

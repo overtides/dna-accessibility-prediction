@@ -4,6 +4,7 @@
 from unittest.mock import Mock
 
 import torch
+from torch.utils.data import Subset
 
 import grid_search
 
@@ -20,6 +21,14 @@ def make_dataset():
     return FakeDataset
 
 
+def make_chromosomes():
+    # 70 training samples, 16 validation samples, 14 test samples.
+    return (
+        ["chr1"] * 35 + ["chr11"] * 8 + ["chr8"] * 7,
+        ["chr2"] * 35 + ["chr12"] * 8 + ["chr9"] * 7,
+    )
+
+
 def make_trainer():
     trainer = Mock()
     trainer.num_epochs = 5
@@ -32,17 +41,21 @@ def make_trainer():
 
 
 def setup_grid_search(monkeypatch, train_factory=None):
+    pos_chroms, neg_chroms = make_chromosomes()
+
     monkeypatch.setattr(
         grid_search.SequenceProcessor,
         "calculate_length",
         lambda self, files: 100,
     )
     monkeypatch.setattr(grid_search, "SequenceDataset", make_dataset())
+
     monkeypatch.setattr(
         grid_search,
-        "random_split",
-        lambda dataset, sizes: [list(range(size)) for size in sizes],
+        "get_chromosomes",
+        lambda path: pos_chroms if "pos" in str(path) else neg_chroms,
     )
+
     monkeypatch.setattr(
         grid_search,
         "DataLoader",
@@ -103,17 +116,8 @@ def test_grid_search_runs_all_eight_combinations(monkeypatch):
         trainer_calls.append(kwargs)
         return make_trainer()
 
-    monkeypatch.setattr(
-        grid_search.SequenceProcessor,
-        "calculate_length",
-        lambda self, files: 100,
-    )
-    monkeypatch.setattr(grid_search, "SequenceDataset", make_dataset())
-    monkeypatch.setattr(
-        grid_search,
-        "random_split",
-        lambda dataset, sizes: [list(range(size)) for size in sizes],
-    )
+    setup_grid_search(monkeypatch)
+
     monkeypatch.setattr(grid_search, "DataLoader", fake_loader)
     monkeypatch.setattr(grid_search, "Net", fake_model)
     monkeypatch.setattr(
@@ -124,20 +128,6 @@ def test_grid_search_runs_all_eight_combinations(monkeypatch):
     monkeypatch.setattr(grid_search, "Train", fake_train)
 
     grid_search.grid_search()
-
-    expected = {
-        (lr, batch_size, kernel_size)
-        for lr in [0.001, 0.01]
-        for batch_size in [32, 64]
-        for kernel_size in [5, 8]
-    }
-
-    actual = {
-        (lr, batch_size, kernel_size)
-        for lr in optimizer_calls
-        for batch_size in [32, 64]
-        for kernel_size in [5, 8]
-    }
 
     assert len(model_calls) == 8
     assert len(optimizer_calls) == 8
@@ -152,29 +142,29 @@ def test_grid_search_runs_all_eight_combinations(monkeypatch):
     assert actual_learning_rates == {0.001, 0.01}
     assert actual_batch_sizes == {32, 64}
 
-    assert expected == {
-        (lr, bs, ks)
-        for lr in actual_learning_rates
-        for bs in actual_batch_sizes
-        for ks in actual_models
-    }
-
 
 def test_grid_search_uses_expected_dataset_split(monkeypatch):
-    split_mock = Mock(return_value=["train", "validation", "test"])
-    captured = {}
+    loader_datasets = []
 
-    def fake_train(**kwargs):
-        captured.update(kwargs)
-        return make_trainer()
+    def fake_loader(dataset, **kwargs):
+        loader_datasets.append(dataset)
+        return Mock()
 
-    setup_grid_search(monkeypatch, fake_train)
-    monkeypatch.setattr(grid_search, "random_split", split_mock)
+    setup_grid_search(monkeypatch)
+    monkeypatch.setattr(grid_search, "DataLoader", fake_loader)
 
     grid_search.grid_search()
 
-    split_mock.assert_called_once()
-    assert split_mock.call_args.args[1] == [70, 15, 15]
+    # The first three loaders correspond to train, validation, and test.
+    train_dataset, validation_dataset, test_dataset = loader_datasets[:3]
+
+    assert isinstance(train_dataset, Subset)
+    assert isinstance(validation_dataset, Subset)
+    assert isinstance(test_dataset, Subset)
+
+    assert len(train_dataset) == 70
+    assert len(validation_dataset) == 16
+    assert len(test_dataset) == 14
 
 
 def test_grid_search_runs_five_epochs_per_combination(monkeypatch):
@@ -237,17 +227,8 @@ def test_grid_search_creates_cpu_models_and_loaders(monkeypatch):
         train_calls.append(kwargs)
         return make_trainer()
 
-    monkeypatch.setattr(
-        grid_search.SequenceProcessor,
-        "calculate_length",
-        lambda self, files: 100,
-    )
-    monkeypatch.setattr(grid_search, "SequenceDataset", make_dataset())
-    monkeypatch.setattr(
-        grid_search,
-        "random_split",
-        lambda dataset, sizes: ["train", "validation", "test"],
-    )
+    setup_grid_search(monkeypatch)
+
     monkeypatch.setattr(grid_search, "DataLoader", fake_loader)
     monkeypatch.setattr(grid_search, "Net", fake_model)
     monkeypatch.setattr(

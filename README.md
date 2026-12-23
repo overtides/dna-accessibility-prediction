@@ -15,7 +15,7 @@ The pipeline consists of the following steps:
 1. **Genomic preprocessing:** Cleans and processes genomic intervals using BEDTools.
 2. **Negative sample generation:** Generates negative genomic regions and extracts their corresponding DNA sequences.
 3. **Sequence preparation:** Loads FASTA sequences, filters and standardizes sequence lengths, assigns labels, and performs one-hot encoding.
-4. **Dataset preparation:** Creates training, validation, and test datasets.
+4. **Dataset preparation:** Creates training, validation, and test datasets using chromosome-based splitting to prevent genomic data leakage between datasets.
 5. **Model training:** Trains a 1D CNN using PyTorch across multiple experimental configurations.
 6. **Evaluation:** Evaluates model performance using classification metrics, confusion matrices, and training visualizations.
 
@@ -323,11 +323,27 @@ Defined in `PreprocessingConfig`.
 
 Defined in `SplitConfig`.
 
+The project uses chromosome-based dataset splitting to reduce genomic data leakage between training, validation, and test datasets. All sequences from a given chromosome are assigned to the same dataset split rather than randomly distributing individual sequences.
+
 | Setting | Default | Description |
-|---|---:|---|
-| `train` | `0.70` | Fraction allocated to training. |
-| `val` | `0.15` | Fraction allocated to validation. |
-| `Test` | `0.15` | Remaining fraction allocated to testing. |
+|---|---|---|
+| `val_chroms` | `["chr11", "chr12", "chr13"]` | Chromosomes reserved for validation. |
+| `test_chroms` | `["chr8", "chr9", "chr10"]` | Chromosomes reserved for testing. |
+
+Training data consists of sequences from all chromosomes not assigned to validation or testing.
+
+Both chromosome lists must be nonempty and cannot contain overlapping chromosomes. The pipeline also verifies that no chromosomes overlap between the resulting training, validation, and test datasets.
+
+The configuration can be customized through `config.json`:
+
+```json
+{
+  "split": {
+    "val_chroms": ["chr11", "chr12", "chr13"],
+    "test_chroms": ["chr8", "chr9", "chr10"]
+  }
+}
+```
 
 ### Model Settings
 
@@ -429,7 +445,7 @@ Individual experiment results can also be recorded using `save_run_record()`. Ru
 
 ## Testing
 
-The project includes an automated test suite built with `pytest`. Tests cover configuration management, genomic preprocessing, sequence processing, model architecture, training and evaluation, experiment workflows, device selection, and cross-platform PyTorch compatibility.
+The project includes an automated test suite built with `pytest`. Tests cover configuration management, genomic preprocessing, chromosome-based dataset splitting, sequence processing, model architecture, training and evaluation, experiment workflows, device selection, and cross-platform PyTorch compatibility.
 
 ### Running Tests
 
@@ -448,6 +464,7 @@ python -m pytest \
   --cov=experiment_pipeline \
   --cov=grid_search \
   --cov=frozen_backbone \
+  --cov=splits \
   --cov=paths \
   --cov=modeling \
   --cov=preprocessing \
@@ -475,50 +492,54 @@ All automated tests are located in the `tests/` directory.
 
 | Test File | Description |
 |---|---|
-| `test_config.py` | Tests configuration defaults, validation, loading nested settings from JSON, and saving configuration and experiment run records. |
+| `test_config.py` | Tests configuration defaults, validation, chromosome split settings, loading nested settings from JSON, and saving configuration and experiment run records. |
 | `test_device.py` | Tests automatic device selection across NVIDIA CUDA, Apple MPS, and CPU, including device-selection priority. |
 | `test_evaluation_metrics.py` | Tests training and validation loss, accuracy, precision, recall, checkpoint saving, and metric plotting. |
 | `test_experiment_pipeline.py` | Tests standard and cross-tissue experiment workflows, including sequence processing, negative sample generation, and output paths. |
-| `test_frozen_backbone.py` | Tests pretrained checkpoint selection, random seed handling, and the frozen-backbone training workflow. |
+| `test_frozen_backbone.py` | Tests pretrained checkpoint selection, random seed handling, chromosome-based dataset splitting, and the frozen-backbone training workflow. |
 | `test_genomic_preprocessing.py` | Tests genomic preprocessing, BED filtering, genome setup, sequence extraction, and negative sample generation. |
-| `test_grid_search.py` | Tests grid-search dataset splitting, hyperparameter combinations, training epochs, metric logging, and resource setup. |
-| `test_main.py` | Tests main pipeline helper functions and the complete standard and cross-tissue experiment workflow. |
+| `test_grid_search.py` | Tests grid-search dataset splitting by chromosome, expected dataset assignments, hyperparameter combinations, training epochs, metric logging, and resource setup. |
+| `test_main.py` | Tests main pipeline helper functions, chromosome-based dataset splitting, and the complete standard and cross-tissue experiment workflows. |
 | `test_model.py` | Tests CNN architecture, model initialization, forward passes, and input/output dimensions. |
 | `test_paths.py` | Tests project-relative path resolution and path handling. |
 | `test_sequence_processing.py` | Tests FASTA parsing, sequence filtering and trimming, dataset creation, label assignment, and one-hot encoding. |
+| `test_splits.py` | Tests chromosome extraction from FASTA headers, chromosome-based dataset assignment, and verification that training, validation, and test datasets contain no overlapping chromosomes. |
 | `test_torch_compatability.py` | Tests PyTorch compatibility across supported environments. |
 
 ### Latest Test Results
 
 The latest complete test run produced the following results:
 
-- **162 tests passed**
+- **158 tests passed**
 - **0 tests failed**
-- **98% overall line coverage**
+- **97% overall line coverage**
 
 Coverage by module:
 
 | Module | Line Coverage |
 |---|---:|
-| `config.py` | 100% |
+| `config.py` | 99% |
 | `experiment_pipeline.py` | 100% |
 | `frozen_backbone.py` | 96% |
-| `grid_search.py` | 98% |
+| `grid_search.py` | 96% |
 | `main.py` | 97% |
 | `modeling/__init__.py` | 100% |
 | `modeling/custom_dataloader.py` | 100% |
 | `modeling/device.py` | 100% |
 | `modeling/model.py` | 100% |
-| `modeling/train.py` | 95% |
+| `modeling/train.py` | 94% |
 | `paths.py` | 100% |
 | `preprocessing/__init__.py` | 100% |
 | `preprocessing/genomic_preprocessor.py` | 100% |
 | `preprocessing/sequence_processor.py` | 100% |
-| **Overall** | **98%** |
+| `splits.py` | 94% |
+| **Overall** | **97%** |
 
 Coverage represents the percentage of executable source lines exercised by the tests. It does not independently guarantee correctness or prove that every possible input and execution path has been tested.
 
-The test suite is also integrated into the project's GitHub Actions workflows to support automated testing across supported platforms.
+The test suite includes checks for chromosome extraction, chromosome-based dataset assignment, and the absence of chromosome overlap between training, validation, and test datasets.
+
+The HTML coverage report provides line-by-line details and is generated in `htmlcov/`.
 
 ## Repository Structure
 
@@ -554,12 +575,14 @@ dna-accessibility-prediction/
 │   ├── test_model.py
 │   ├── test_paths.py
 │   ├── test_sequence_processing.py
+│   ├── test_splits.py
 │   └── test_torch_compatability.py
 ├── paths.py
 ├── main.py
 ├── experiment_pipeline.py
 ├── grid_search.py
 ├── frozen_backbone.py
+├── splits.py
 ├── config.py
 ├── config.json
 ├── requirements.txt
@@ -573,7 +596,9 @@ dna-accessibility-prediction/
 
 The `preprocessing/` package contains genomic interval processing and DNA sequence preparation. The `modeling/` package contains the CNN, dataset implementation, training logic, and device selection.
 
-The `tests/` directory contains automated unit and integration tests for the project's modules and experiment workflows.
+The `splits.py` module handles chromosome extraction from FASTA headers, chromosome-based assignment of sequences to training, validation, and test datasets, and checks for chromosome overlap between splits.
+
+The `tests/` directory contains automated unit and integration tests for the project's modules and experiment workflows, including dedicated tests for chromosome-based dataset splitting in `test_splits.py`.
 
 The `reference/` directory is used for the hg38 reference genome. The `runs/` directory stores generated datasets, model checkpoints, plots, configuration snapshots, and experiment records. These generated files are excluded from version control.
 
@@ -613,18 +638,22 @@ The project has completed its initial implementation, including genomic preproce
 - GitHub Actions workflows for automated testing across Linux and macOS.
 - Multi-architecture Docker image publishing for Linux AMD64 and ARM64.
 - Automated unit and integration tests covering the project's major modules and workflows.
-- **98% overall line coverage across 162 passing tests.**
+- **97% overall line coverage across 158 passing tests.**
+- Chromosome-based dataset splitting to prevent genomic data leakage between training, validation, and test datasets.
+- Validation of chromosome assignments to ensure no overlap between dataset splits.
+- Automated tests covering chromosome extraction, dataset assignment, and split-overlap detection.
 
 ### Planned Improvements
 
-- Further investigate and prevent genomic data leakage during dataset splitting.
 - Refine model checkpoint selection and evaluation procedures.
 - Evaluate final model performance using appropriately held-out test data.
 - Explore additional classification metrics and model configurations.
 - Continue validating Docker execution and compatibility across supported platforms.
+
 ## Notes
 
 - Generated genomic files, model checkpoints, training logs, and experiment outputs are excluded from version control.
 - BEDTools must be installed separately when running locally; Docker installs it inside the container.
 - The reference genome and BED input files must be downloaded separately.
 - Reproducibility and cross-platform compatibility remain ongoing development goals.
+- Dataset splitting is performed by chromosome rather than randomly assigning individual genomic sequences. Validation and test chromosomes are configurable through `config.json`.
