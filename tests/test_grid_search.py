@@ -186,7 +186,7 @@ def test_grid_search_runs_five_epochs_per_combination(monkeypatch):
         assert trainer.val_epoch.call_count == 5
         assert trainer.test_model.call_count == 5
         assert trainer.save_best_model.call_count == 5
-        assert trainer.plot_confusion_matrix.call_count == 5
+        trainer.plot_best_confusion_matrix.assert_called_once()
 
 
 def test_grid_search_logs_metrics_and_closes_writer(monkeypatch):

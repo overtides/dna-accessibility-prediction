@@ -55,12 +55,20 @@ def test_find_best_model_returns_latest_checkpoint(tmp_path, monkeypatch):
     assert result == str(checkpoints[1])
 
 
-def test_find_best_model_raises_when_no_checkpoint(monkeypatch):
-    monkeypatch.setattr(frozen_backbone.glob, "glob", lambda pattern: [])
+def test_find_best_model_raises_when_no_checkpoint(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        frozen_backbone,
+        "resolve_path",
+        lambda path: tmp_path / Path(path).name,
+    )
+    monkeypatch.setattr(
+        frozen_backbone.glob,
+        "glob",
+        lambda pattern: [],
+    )
 
     with pytest.raises(FileNotFoundError, match="No checkpoint found"):
         frozen_backbone.find_best_model("Experiment_1")
-
 
 def test_main_rejects_empty_extracted_fasta(tmp_path, monkeypatch):
     config = SimpleNamespace(
@@ -72,6 +80,7 @@ def test_main_rejects_empty_extracted_fasta(tmp_path, monkeypatch):
             epochs=1,
             batch_size=4,
             learning_rate=0.001,
+            pretrained_exp_name="Experiment_1",
         ),
         preprocessing=SimpleNamespace(
             reference_genome="reference.fa",
@@ -143,6 +152,7 @@ def test_main_loads_config_and_starts_preprocessing(tmp_path, monkeypatch):
             epochs=1,
             batch_size=4,
             learning_rate=0.001,
+            pretrained_exp_name="Experiment_1",
         ),
         preprocessing=SimpleNamespace(
             reference_genome="reference.fa",
@@ -263,11 +273,8 @@ def test_main_loads_config_and_starts_preprocessing(tmp_path, monkeypatch):
         Mock(return_value=model_mock),
     )
 
-    monkeypatch.setattr(
-        frozen_backbone.torch,
-        "load",
-        lambda *args, **kwargs: {},
-    )
+    load_checkpoint_mock = Mock(return_value={"model_state_dict": {}})
+    monkeypatch.setattr(frozen_backbone, "load_checkpoint", load_checkpoint_mock)
 
     monkeypatch.setattr(
         frozen_backbone.nn.init,
@@ -305,7 +312,9 @@ def test_main_loads_config_and_starts_preprocessing(tmp_path, monkeypatch):
     set_seed_mock.assert_called_once_with(42)
     save_config_mock.assert_called_once()
     preprocessor.setup.assert_called_once()
+
     find_model_mock.assert_called_once_with("Experiment_1")
+    load_checkpoint_mock.assert_called_once_with("checkpoint.pth", device=torch.device("cpu"),)
 
     # Positive and negative FASTA files are both padded/trimmed.
     assert pad_mock.call_count == 2
@@ -322,5 +331,6 @@ def test_main_loads_config_and_starts_preprocessing(tmp_path, monkeypatch):
     trainer.val_epoch.assert_called_once_with(0)
     trainer.test_model.assert_called_once()
     trainer.save_best_model.assert_called_once()
-    trainer.plot_confusion_matrix.assert_called_once()
+    trainer.plot_confusion_matrix.assert_not_called()
+    trainer.plot_best_confusion_matrix.assert_called_once()
     trainer.writer.close.assert_called_once()

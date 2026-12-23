@@ -166,6 +166,67 @@ The pipeline will preprocess genomic intervals, generate positive and negative D
 
 The configuration loaded for each run is saved in the `runs/` directory. Generated FASTA files, BED files, model checkpoints, plots, and TensorBoard logs are also stored there.
 
+## Model Checkpoint Management
+
+Model checkpoints are saved in each experiment's `checkpoints/` directory.
+
+```text
+runs/
+└── Experiment_1/
+    └── checkpoints/
+        ├── best.pth
+        ├── last.pth
+        └── manifest.json
+```
+
+| File | Description |
+|---|---|
+| `best.pth` | Best-performing model checkpoint. |
+| `last.pth` | Most recently saved checkpoint. |
+| `manifest.json` | Records checkpoint metadata, including epoch and metrics. |
+
+Checkpoints store model weights, model configuration, epoch, experiment name, timestamp, and recorded metrics. Training checkpoints can also store optimizer state.
+
+### Independent Checkpoint Evaluation
+
+The project supports evaluating saved checkpoints without rerunning training.
+
+Run from the project root:
+
+```bash
+python -m modeling.evaluate Experiment_1
+```
+
+By default, the evaluator:
+- Loads `best.pth` from the specified experiment.
+- Evaluates on the held-out test split.
+- Reports loss, accuracy, precision, recall, and a confusion matrix.
+- Saves a JSON report in the experiment directory.
+
+The default output is:
+
+```text
+runs/Experiment_1/evaluation_best_test.json
+```
+
+Additional options:
+
+```bash
+# Evaluate the last checkpoint
+python -m modeling.evaluate Experiment_1 --which last
+
+# Evaluate the validation split
+python -m modeling.evaluate Experiment_1 --split val
+
+# Evaluate the training split
+python -m modeling.evaluate Experiment_1 --split train
+
+# Evaluate all available data
+python -m modeling.evaluate Experiment_1 --split all
+```
+
+The evaluator also supports custom FASTA files, configuration files, batch sizes, and output paths. Use `--help` to see all available arguments.
+
 ## Running with Docker
 
 Docker provides a containerized environment with Python, BEDTools, and the project's Python dependencies installed. This allows the project to run without installing these dependencies directly on the host machine.
@@ -253,7 +314,29 @@ docker run --rm -v "$PWD:/app" dna-accessibility python grid_search.py
 
 The default Docker command runs `main.py`. To run another script, specify its command after the image name.
 
-### 5. Run Tests in Docker
+### 5. Evaluate a Checkpoint in Docker
+
+Run independent checkpoint evaluation using Python module syntax:
+
+```bash
+docker run --rm -it \
+  -v "$PWD:/app" \
+  dna-accessibility \
+  python -m modeling.evaluate Experiment_1
+```
+
+Evaluate the last checkpoint:
+
+```bash
+docker run --rm -it \
+  -v "$PWD:/app" \
+  dna-accessibility \
+  python -m modeling.evaluate Experiment_1 --which last
+```
+
+The project directory is mounted into the container, so evaluation reports are saved to the local `runs/` directory. Docker uses CPU for evaluation in the standard macOS setup.
+
+### 6. Run Tests in Docker
 
 Run the project's pytest test suite:
 
@@ -492,8 +575,10 @@ All automated tests are located in the `tests/` directory.
 
 | Test File | Description |
 |---|---|
+| `test_checkpoints.py` | Tests checkpoint saving, loading, metadata, optimizer state, manifests, and best/last checkpoint behavior. |
 | `test_config.py` | Tests configuration defaults, validation, chromosome split settings, loading nested settings from JSON, and saving configuration and experiment run records. |
 | `test_device.py` | Tests automatic device selection across NVIDIA CUDA, Apple MPS, and CPU, including device-selection priority. |
+| `test_evaluate.py` | Tests independent checkpoint evaluation, evaluation metrics, chromosome-based split selection, and evaluation report output. |
 | `test_evaluation_metrics.py` | Tests training and validation loss, accuracy, precision, recall, checkpoint saving, and metric plotting. |
 | `test_experiment_pipeline.py` | Tests standard and cross-tissue experiment workflows, including sequence processing, negative sample generation, and output paths. |
 | `test_frozen_backbone.py` | Tests pretrained checkpoint selection, random seed handling, chromosome-based dataset splitting, and the frozen-backbone training workflow. |
@@ -508,11 +593,11 @@ All automated tests are located in the `tests/` directory.
 
 ### Latest Test Results
 
-The latest complete test run produced the following results:
+The complete automated test suite was run inside Docker using pytest and coverage reporting.
 
-- **158 tests passed**
+- **189 tests passed**
 - **0 tests failed**
-- **97% overall line coverage**
+- **96% overall line coverage**
 
 Coverage by module:
 
@@ -520,27 +605,26 @@ Coverage by module:
 |---|---:|
 | `config.py` | 99% |
 | `experiment_pipeline.py` | 100% |
-| `frozen_backbone.py` | 96% |
+| `frozen_backbone.py` | 95% |
 | `grid_search.py` | 96% |
-| `main.py` | 97% |
+| `main.py` | 96% |
 | `modeling/__init__.py` | 100% |
+| `modeling/checkpoints.py` | 98% |
 | `modeling/custom_dataloader.py` | 100% |
 | `modeling/device.py` | 100% |
+| `modeling/evaluate.py` | 83% |
 | `modeling/model.py` | 100% |
-| `modeling/train.py` | 94% |
+| `modeling/train.py` | 97% |
 | `paths.py` | 100% |
 | `preprocessing/__init__.py` | 100% |
 | `preprocessing/genomic_preprocessor.py` | 100% |
 | `preprocessing/sequence_processor.py` | 100% |
 | `splits.py` | 94% |
-| **Overall** | **97%** |
+| **Overall** | **96%** |
 
-Coverage represents the percentage of executable source lines exercised by the tests. It does not independently guarantee correctness or prove that every possible input and execution path has been tested.
-
-The test suite includes checks for chromosome extraction, chromosome-based dataset assignment, and the absence of chromosome overlap between training, validation, and test datasets.
+Coverage represents the percentage of executable source lines exercised by the tests. It does not independently guarantee correctness or prove that every possible execution path has been tested.
 
 The HTML coverage report provides line-by-line details and is generated in `htmlcov/`.
-
 ## Repository Structure
 
 ```text
@@ -638,14 +722,17 @@ The project has completed its initial implementation, including genomic preproce
 - GitHub Actions workflows for automated testing across Linux and macOS.
 - Multi-architecture Docker image publishing for Linux AMD64 and ARM64.
 - Automated unit and integration tests covering the project's major modules and workflows.
-- **97% overall line coverage across 158 passing tests.**
+- **96% overall line coverage across 189 passing tests.**
 - Chromosome-based dataset splitting to prevent genomic data leakage between training, validation, and test datasets.
 - Validation of chromosome assignments to ensure no overlap between dataset splits.
 - Automated tests covering chromosome extraction, dataset assignment, and split-overlap detection.
+- Model checkpoint saving and loading, including best and last checkpoints.
+- Checkpoint metadata and manifest management.
+- Independent evaluation of saved model checkpoints.
+- JSON evaluation reports containing loss, accuracy, precision, recall, and confusion matrices.
 
 ### Planned Improvements
 
-- Refine model checkpoint selection and evaluation procedures.
 - Evaluate final model performance using appropriately held-out test data.
 - Explore additional classification metrics and model configurations.
 - Continue validating Docker execution and compatibility across supported platforms.
