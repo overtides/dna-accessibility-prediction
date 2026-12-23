@@ -98,6 +98,7 @@ jobs:
           print("CPU CNN forward/backward test passed")
           PY
 
+
       - name: Run tests with coverage
         run: |
           python -m pytest \
@@ -106,6 +107,7 @@ jobs:
             --cov=experiment_pipeline \
             --cov=grid_search \
             --cov=frozen_backbone \
+            --cov=splits \
             --cov=paths \
             --cov=modeling \
             --cov=preprocessing \

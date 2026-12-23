@@ -14,8 +14,10 @@ import matplotlib.pyplot as plt
 
 from torch.utils.tensorboard import SummaryWriter
 
+from modeling.checkpoints import BEST_NAME, LAST_NAME, load_checkpoint, save_checkpoint, update_manifest
 from modeling.device import get_device
 from paths import RUNS_DIR, resolve_path
+
 
 class Train:
     def __init__(self, model, train_loader, val_loader, optimizer, num_epochs, device=None, exp_name="Experiment"):
@@ -43,8 +45,10 @@ class Train:
         self.writer = SummaryWriter(log_dir=str(self.exp_dir))
 
         # Checkpoint tracking.
-        self.best_acc = 0.0
+        self.checkpoint_dir = self.exp_dir / "checkpoints"
+        self.best_acc = float("-inf")
         self.best_model = None
+        self.last_model = None
 
     # Compute loss and accuracy for a single epoch
     def compute_epoch(self, data_loader, train=True):
@@ -212,21 +216,41 @@ class Train:
         self.writer.add_scalar("Metric/Recall", recall, epoch)
 
         return precision, recall
+
+        # Plot the confusion matrix using the best saved checkpoint.
+    def plot_best_confusion_matrix(self, test_loader, exp_name="Experiment"):
+        checkpoint = load_checkpoint(self.checkpoint_dir / BEST_NAME,device=self.device,)
+
+        self.model.load_state_dict(checkpoint["model_state_dict"])
+
+        return self.plot_confusion_matrix(
+            test_loader,
+            exp_name=exp_name,
+            epoch=checkpoint["epoch"],
+        )
     
     # Save the best-performing model checkpoint.
-    def save_best_model(self, test_acc, epoch, exp_name="Experiment"):
+    def save_best_model(self, test_acc, epoch, exp_name="Experiment", metrics=None):
+        checkpoint_metrics = {"test_acc": test_acc}
+
+        if metrics is not None:
+            checkpoint_metrics.update(metrics)
+
+        metrics = checkpoint_metrics
+
+        self.last_model = save_checkpoint(
+            self.checkpoint_dir / LAST_NAME, self.model, epoch + 1,
+            metrics=metrics, optimizer=self.optimizer, exp_name=self.exp_name,)
+
+        update_manifest(self.checkpoint_dir, "last", self.last_model, epoch + 1, metrics)
+
         if test_acc > self.best_acc:
             self.best_acc = test_acc
 
-            # Save checkpoints inside the experiment directory.
-            checkpoint_dir = self.exp_dir / "checkpoints"
-            checkpoint_dir.mkdir(parents=True, exist_ok=True)
-
-            self.best_model = checkpoint_dir / f"best_epoch{epoch + 1}.pth"
-            
-            torch.save(self.model.state_dict(), self.best_model)
-
-            print(
-                f"New best model saved: {self.best_model} "
-                f"(acc: {test_acc:.4f})"
+            self.best_model = save_checkpoint(
+                self.checkpoint_dir / BEST_NAME, self.model, epoch + 1,
+                metrics=metrics, exp_name=self.exp_name,
             )
+            update_manifest(self.checkpoint_dir, "best", self.best_model, epoch + 1, metrics)
+
+            print(f"New best model saved: {self.best_model} (epoch {epoch + 1}, acc: {test_acc:.4f})")

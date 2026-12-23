@@ -331,7 +331,7 @@ def test_main_runs_complete_pipeline(tmp_path, monkeypatch):
             self.test_model = Mock(return_value=(0.3, 0.9))
             self.save_best_model = Mock()
             self.graph_metrics = Mock()
-            self.plot_confusion_matrix = Mock()
+            self.plot_best_confusion_matrix = Mock()
             trainers.append(self)
 
     monkeypatch.setattr(main, "Train", FakeTrainer)
@@ -362,7 +362,7 @@ def test_main_runs_complete_pipeline(tmp_path, monkeypatch):
         trainer.test_model.assert_called_once()
         trainer.save_best_model.assert_called_once()
         trainer.graph_metrics.assert_called_once()
-        trainer.plot_confusion_matrix.assert_called_once()
+        trainer.plot_best_confusion_matrix.assert_called_once()
         trainer.writer.close.assert_called_once()
 
     # Only the standard experiment has a validation loader.

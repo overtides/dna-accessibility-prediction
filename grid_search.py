@@ -77,14 +77,20 @@ def grid_search(pos_file="runs/final_pos.fa", neg_file="runs/final_neg.fa", conf
                     trainer.writer.add_scalar("Loss/test", test_loss, epoch)
                     trainer.writer.add_scalar("Acc/test", test_acc, epoch)
 
-                    trainer.save_best_model(test_acc, epoch, exp_name=run_name)
+                    trainer.save_best_model(test_acc, epoch, exp_name=run_name, metrics={
+                        "train_loss": train_loss,
+                        "train_acc": train_acc,
+                        "val_loss": val_loss,
+                        "val_acc": val_acc,
+                        "test_loss": test_loss,},)
 
-                    trainer.plot_confusion_matrix(test_loader, exp_name=run_name, epoch=epoch)
 
                     print(f"Epoch {epoch + 1}/{trainer.num_epochs}:"
                           f"Train loss: {train_loss:.4f}, Train acc: {train_acc:.4f} | "
                           f"Validation loss: {val_loss:.4f}, Validation acc: {val_acc:.4f} | "
                           f"Test loss: {test_loss:.4f}, Test acc: {test_acc:.4f}")
+                    
+                trainer.plot_best_confusion_matrix(test_loader, exp_name=run_name)
                 
                 trainer.graph_metrics()
                     

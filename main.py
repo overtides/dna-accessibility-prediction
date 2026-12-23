@@ -324,14 +324,21 @@ def main(config_path=None):
             history.append(record)
             print(f"Test loss: {test_loss:.4f}, Test acc: {test_acc:.4f}")
 
-            trainer.save_best_model(test_acc, epoch, exp_name=exp_name)
+            metrics = {}
+
+            for k, v in record.items():
+                if k != "epoch":
+                    metrics[k] = v
+
+            trainer.save_best_model(test_acc, epoch, exp_name=exp_name, metrics=metrics)
 
             trainer.writer.add_scalar("Loss/test", test_loss, epoch)
             trainer.writer.add_scalar("Accuracy/test", test_acc, epoch)
 
             trainer.graph_metrics(exp_name=f"Experiment {i}")
-            trainer.plot_confusion_matrix(test_loader, exp_name=f"Experiment {i}", epoch=epoch)
 
+        trainer.plot_best_confusion_matrix(test_loader, exp_name=f"Experiment {i}")
+        
         # Save this experiment's settings next to its results.
         save_run_record(
             trainer.exp_dir / "results.json",

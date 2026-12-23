@@ -13,13 +13,13 @@ import torch.nn as nn
 
 from Bio import SeqIO
 from torch.utils.data import DataLoader
-from config import load_config, save_config, save_run_record
+
 from splits import get_chromosomes, split_by_chromosome, check_no_chromosome_overlap
-from paths import RUNS_DIR, resolve_path
 
 from modeling.model import Net
 from modeling.train import Train
 from modeling.custom_dataloader import SequenceDataset
+from modeling.checkpoints import load_checkpoint
 
 from preprocessing.genomic_preprocessor import GenomicPreprocessor
 
@@ -43,20 +43,26 @@ def set_seed(seed):
         torch.mps.manual_seed(seed)
 
 def find_best_model(exp_name="Experiment_1"):
+    # Prefer the standard best.pth; fall back to older best_epoch<N>.pth files.
     checkpoint_dir = resolve_path(f"runs/{exp_name}/checkpoints")
-    checkpoint_pattern = str(checkpoint_dir / "best_epoch*.pth")
-    matches = glob.glob(checkpoint_pattern)
 
-    if not matches:
-        raise FileNotFoundError(
-            f"No checkpoint found for {exp_name} in {checkpoint_dir}. "
-            "Try running main.py first."
+    if (checkpoint_dir / "best.pth").is_file():
+        best = str(checkpoint_dir / "best.pth")
+
+    else:
+        checkpoint_pattern = str(checkpoint_dir / "best_epoch*.pth")
+        matches = glob.glob(checkpoint_pattern)
+
+        if not matches:
+            raise FileNotFoundError(
+                f"No checkpoint found for {exp_name} in {checkpoint_dir}. "
+                "Try running main.py first."
+            )
+
+        best = max(
+            matches,
+            key=lambda path: int(path.split("_epoch")[-1].split(".pth")[0])
         )
-
-    best = max(
-        matches,
-        key=lambda path: int(path.split("_epoch")[-1].split(".pth")[0])
-    )
 
     print(f"Checkpoint used: {best}")
     return best
@@ -174,10 +180,10 @@ def main(config_path=None):
     print(f"Train: {train_length}, Val: {validation_length}, Test: {test_length}")
     
     # Load the pretrained convolutional weights.
-    best_model = find_best_model("Experiment_1")
+    best_model = find_best_model(fz.pretrained_exp_name)
     model = Net(seq_len=SEQ_LEN, kernel_size=KERNEL_SIZE).to(device)
 
-    state_dict = torch.load(best_model, map_location=device)
+    state_dict = load_checkpoint(best_model, device=device)["model_state_dict"]
 
     # Exclude fully connected layers because their dimensions may differ.
     filtered_state_dict = {key: value
@@ -238,9 +244,14 @@ def main(config_path=None):
         trainer.writer.add_scalar("Loss/test", test_loss, epoch)
         trainer.writer.add_scalar("Acc/test", test_acc, epoch)
 
-        trainer.save_best_model(test_acc, epoch, exp_name=EXP_NAME)
-        trainer.plot_confusion_matrix(test_loader, exp_name=EXP_NAME, epoch=epoch)
-
+        trainer.save_best_model(test_acc, epoch, exp_name=EXP_NAME, metrics={
+            "train_loss": train_loss,
+            "train_acc": train_acc,
+            "val_loss": val_loss,
+            "val_acc": val_acc,
+            "test_loss": test_loss,
+            },)
+        
         print(f"Epoch {epoch + 1}/{trainer.num_epochs}:"
               f"Train loss: {train_loss:.4f}, Train acc: {train_acc:.4f} | "
               f"Validation loss: {val_loss:.4f}, Validation acc: {val_acc:.4f} | "
@@ -249,6 +260,8 @@ def main(config_path=None):
         save_run_record(trainer.exp_dir / "results.json", cfg, EXP_NAME, EXP_NAME, history,
             extra={**vars(fz), "seq_len": SEQ_LEN, "pretrained_checkpoint": str(best_model)},)
 
+    # One confusion matrix, from the best saved checkpoint.
+    trainer.plot_best_confusion_matrix(test_loader, exp_name=EXP_NAME)
     trainer.writer.close()
     print("Frozen backbone experiment finished")
 
