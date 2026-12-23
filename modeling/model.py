@@ -2,9 +2,6 @@
 # 1D CNN for DNA sequence classification.
 
 import torch
-import torchvision
-import torchvision.datasets as datasets
-import torchvision.transforms as transforms
 import torch.optim as optim
 import torch.nn as nn
 import torch.nn.functional as F
