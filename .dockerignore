@@ -1,0 +1,40 @@
+
+.git
+.github
+.venv
+venv
+__pycache__
+.pytest_cache
+.ipynb_checkpoints
+.DS_Store
+
+# Local genomic input data (mount these at runtime)
+*.bed
+reference/*.fa
+reference/*.fasta
+reference/*.fna
+*.fa.fai
+*.genome
+
+# Generated preprocessing files
+*_clipped*.bed
+*_raw.fa
+exp*.fa
+final*.fa
+temp_neg.bed
+clean.bed
+windows.bed
+neg.bed
+
+# Generated experiment outputs
+runs/*
+!runs/.gitkeep
+
+# Model checkpoints and generated plots
+*.pth
+*.pt
+*.ckpt
+*.png
+
+# Logs
+*.log

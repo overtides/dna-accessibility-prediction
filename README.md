@@ -6,7 +6,7 @@ This repository contains a deep-learning project focused on predicting DNA acces
 
 The pipeline processes genomic regions, generates negative samples, extracts DNA sequences, and converts them into one-hot encoded representations for model training and evaluation.
 
-The project explores how convolutional neural networks can identify sequence patterns associated with DNA accessibility and evaluates model performance across multiple experiments, including cross-tissue generalization.
+The project explores how convolutional neural networks can identify sequence patterns associated with DNA accessibility and evaluates model performance across multiple experiments, including cross-tissue generalization and frozen-backbone experiments.
 
 ## Project Workflow
 
@@ -29,8 +29,11 @@ The pipeline consists of the following steps:
 - BEDTools
 - Biopython
 - pytest
+- Docker
 
 ## Requirements
+
+### Local Installation
 
 - Python 3.10
 - Conda
@@ -38,6 +41,14 @@ The pipeline consists of the following steps:
 - Python packages listed in `requirements.txt`
 - hg38 reference genome
 - Genomic BED input files
+
+### Docker
+
+- Docker Desktop or Docker Engine
+- hg38 reference genome
+- Genomic BED input files
+
+Docker installs Python dependencies and BEDTools inside the container, so a separate local Python or BEDTools installation is not required when using Docker.
 
 ## Installation
 
@@ -107,7 +118,7 @@ Place all six BED files in the project root directory.
 
 **Note:** Input datasets and the reference genome are not included in this repository. Download the files from the linked sources before running the pipeline. Make sure to use the correct genome assembly (hg38/GRCh38) for compatibility with the BED coordinates.
 
-## Running the Pipeline
+## Running the Pipeline Locally
 
 After installing dependencies and placing the required input files in their expected locations, activate the Conda environment:
 
@@ -115,23 +126,172 @@ After installing dependencies and placing the required input files in their expe
 conda activate dna-accessibility
 ```
 
+### Standard Pipeline
+
 Run the pipeline using the default configurations defined in `config.py`:
 
 ```bash
 python main.py
 ```
 
-To run the pipeline with a custom JSON configuration file, use the `--config` argument:
+To run the pipeline with a custom JSON configuration file:
 
 ```bash
 python main.py --config config.json
 ```
 
-The JSON file can override the default settings defined in `config.py`. Any settings not specified in the JSON file retain their default values.
+### Frozen Backbone Experiment
+
+Run the frozen-backbone experiment:
+
+```bash
+python frozen_backbone.py
+```
+
+With a custom configuration:
+
+```bash
+python frozen_backbone.py --config config.json
+```
+
+### Grid Search
+
+Run the grid search:
+
+```bash
+python grid_search.py
+```
 
 The pipeline will preprocess genomic intervals, generate positive and negative DNA sequences, prepare datasets, and run the configured model experiments.
 
-The configuration loaded for each run is saved to `runs/config_used.json`. Generated FASTA files, BED files, model checkpoints, plots, and TensorBoard logs are stored in the `runs/` directory.
+The configuration loaded for each run is saved in the `runs/` directory. Generated FASTA files, BED files, model checkpoints, plots, and TensorBoard logs are also stored there.
+
+## Running with Docker
+
+Docker provides a containerized environment with Python, BEDTools, and the project's Python dependencies installed. This allows the project to run without installing these dependencies directly on the host machine.
+
+### 1. Install Docker
+
+Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) or [Docker Engine](https://docs.docker.com/engine/install/) for your operating system.
+
+Verify Docker is installed and running:
+
+```bash
+docker --version
+docker info
+```
+
+### 2. Build the Docker Image
+
+From the project root directory, build the image:
+
+```bash
+docker build -t dna-accessibility .
+```
+
+The Dockerfile installs the required system dependencies and Python packages from `requirements.txt`.
+
+### 3. Verify the Docker Environment
+
+Check the Python version:
+
+```bash
+docker run --rm dna-accessibility python --version
+```
+
+Check the BEDTools installation:
+
+```bash
+docker run --rm dna-accessibility bedtools --version
+```
+
+Check the PyTorch installation:
+
+```bash
+docker run --rm dna-accessibility python -c "import torch; print(torch.__version__)"
+```
+
+Check the container architecture:
+
+```bash
+docker run --rm dna-accessibility python -c "import platform; print(platform.machine())"
+```
+
+### 4. Run the Pipeline in Docker
+
+Mount the project directory into the container so that it can access the local genomic input files and save generated outputs to the host machine.
+
+**Standard Pipeline:**
+
+```bash
+docker run --rm -v "$PWD:/app" dna-accessibility
+```
+
+**Standard Pipeline with a Custom Configuration:**
+
+```bash
+docker run --rm -v "$PWD:/app" dna-accessibility python main.py --config config.json
+```
+
+**Frozen Backbone Experiment:**
+
+```bash
+docker run --rm -v "$PWD:/app" dna-accessibility python frozen_backbone.py
+```
+
+With a custom configuration:
+
+```bash
+docker run --rm -v "$PWD:/app" dna-accessibility python frozen_backbone.py --config config.json
+```
+
+**Grid Search:**
+
+```bash
+docker run --rm -v "$PWD:/app" dna-accessibility python grid_search.py
+```
+
+The default Docker command runs `main.py`. To run another script, specify its command after the image name.
+
+### 5. Run Tests in Docker
+
+Run the project's pytest test suite:
+
+```bash
+docker run --rm -v "$PWD:/app" dna-accessibility pytest
+```
+
+### 6. Open an Interactive Container Shell
+
+To open a shell inside the container:
+
+```bash
+docker run --rm -it -v "$PWD:/app" dna-accessibility bash
+```
+
+### 7. Stop and Remove Docker Resources
+
+Containers started with `--rm` are automatically removed when they finish.
+
+To remove the built image:
+
+```bash
+docker rmi dna-accessibility
+```
+
+To view existing images:
+
+```bash
+docker images
+```
+
+**Docker Notes:**
+
+- Run Docker commands from the project root directory.
+- The project directory is mounted at `/app` inside the container.
+- Reference genome and BED files are excluded from the Docker build context and must be available in the mounted project directory.
+- Generated files and experiment results are saved to the mounted project directory.
+- The Docker container uses the device support available inside its environment. A standard Linux container on macOS does not directly access Apple's MPS GPU backend.
 
 ## Configuration
 
@@ -167,7 +327,7 @@ Defined in `SplitConfig`.
 |---|---:|---|
 | `train` | `0.70` | Fraction allocated to training. |
 | `val` | `0.15` | Fraction allocated to validation. |
-| Test | `0.15` | Remaining fraction allocated to testing. |
+| `Test` | `0.15` | Remaining fraction allocated to testing. |
 
 ### Model Settings
 
@@ -226,7 +386,7 @@ cfg = load_config("config.json")
 
 JSON files can specify only the settings that need to change. Unspecified settings retain their defaults. Invalid or unknown configuration keys raise an error.
 
-These examples demonstrate how to load configurations when using the configuration module directly in Python. To run the pipeline from the command line, use:
+To run the pipeline from the command line:
 
 ```bash
 # Run with defaults from config.py
@@ -236,7 +396,7 @@ python main.py
 python main.py --config config.json
 ```
 
-The configuration loaded for each pipeline run is saved to `runs/config_used.json`.
+The configuration loaded for each pipeline run is saved to the `runs/` directory.
 
 ### Reproducibility with Random Seeds
 
@@ -253,7 +413,7 @@ Set the seed in your JSON configuration:
 - An integer (e.g., `1`) sets a fixed random seed for reproducible runs.
 - `null` or omitting the field leaves the seed unset, so results may vary between runs.
 
-The seed is applied to Python, NumPy, and PyTorch random number generators.
+The seed is applied to Python, NumPy, and PyTorch random number generators. Exact reproducibility may still depend on the hardware and operations used.
 
 ### Saving Configuration and Experiment Results
 
@@ -277,10 +437,20 @@ pytest
 
 Tests are located in the `tests/` directory.
 
+To run tests inside Docker:
+
+```bash
+docker run --rm -v "$PWD:/app" dna-accessibility pytest
+```
+
 ## Repository Structure
 
 ```text
 dna-accessibility-prediction/
+├── .github/
+│   └── workflows/
+│       ├── build-and-test.yml
+│       └── publish.yml
 ├── preprocessing/
 │   ├── __init__.py
 │   ├── genomic_preprocessor.py
@@ -288,6 +458,7 @@ dna-accessibility-prediction/
 ├── modeling/
 │   ├── __init__.py
 │   ├── custom_dataloader.py
+│   ├── device.py
 │   ├── model.py
 │   └── train.py
 ├── reference/
@@ -304,6 +475,8 @@ dna-accessibility-prediction/
 ├── config.py
 ├── config.json
 ├── requirements.txt
+├── Dockerfile
+├── .dockerignore
 ├── Makefile
 ├── pytest.ini
 ├── .gitignore
@@ -344,6 +517,11 @@ The project has completed an initial model implementation and is undergoing furt
 - Organized preprocessing and modeling modules into Python packages.
 - Initial automated tests for path handling.
 - Added random seed control for reproducibility.
+- Implemented automatic device selection for CPU, NVIDIA CUDA, and Apple MPS.
+- Added Docker environment configuration for running the standard pipeline, frozen-backbone experiment, and grid search.
+- Added Docker-based testing with pytest.
+- Added GitHub Actions workflows for automated testing across Linux and macOS.
+- Added multi-architecture Docker image publishing for Linux AMD64 and ARM64.
 
 ### Planned Improvements
 
@@ -351,12 +529,12 @@ The project has completed an initial model implementation and is undergoing furt
 - Generate final evaluation metrics using the best model checkpoint.
 - Prevent genomic data leakage during dataset splitting.
 - Expand model evaluation with additional classification metrics.
-- Support CPU, NVIDIA CUDA, and Apple MPS devices.
-- Validate the pipeline in a clean Linux Docker environment.
+- Expand automated test coverage.
+- Validate Docker builds and execution across supported platforms.
 
 ## Notes
 
 - Generated genomic files, model checkpoints, training logs, and experiment outputs are excluded from version control.
-- BEDTools must be installed separately from the Python dependencies.
+- BEDTools must be installed separately when running locally; Docker installs it inside the container.
 - The reference genome and BED input files must be downloaded separately.
 - Reproducibility and cross-platform compatibility remain ongoing development goals.
