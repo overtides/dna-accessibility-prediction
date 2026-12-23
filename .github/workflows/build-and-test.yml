@@ -1,0 +1,111 @@
+
+name: Build and Test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - macos-15-intel
+          - macos-15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+
+      - name: Install BEDTools (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bedtools
+
+      - name: Install BEDTools (macOS)
+        if: runner.os == 'macOS'
+        run: brew install bedtools
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Verify dependencies
+        run: |
+          python --version
+          bedtools --version
+          python - <<'PY'
+          import platform
+          import torch
+          import numpy as np
+
+          machine = platform.machine()
+          system = platform.system()
+
+          print("Platform:", platform.platform())
+          print("Machine:", machine)
+          print("PyTorch:", torch.__version__)
+          print("NumPy:", np.__version__)
+
+          if system == "Darwin" and machine == "x86_64":
+              assert torch.__version__.startswith("2.2.2"), \
+                  f"Expected PyTorch 2.2.2, got {torch.__version__}"
+              assert np.__version__ == "1.26.4", \
+                  f"Expected NumPy 1.26.4, got {np.__version__}"
+          else:
+              assert torch.__version__.startswith("2.6.0"), \
+                  f"Expected PyTorch 2.6.0, got {torch.__version__}"
+          PY
+
+      - name: Check device support
+        run: |
+          python - <<'PY'
+          import platform
+          import torch
+
+          print("CUDA available:", torch.cuda.is_available())
+
+          if platform.system() == "Darwin":
+              available = torch.backends.mps.is_available()
+              print("MPS available:", available)
+
+              if available:
+                  device = torch.device("mps")
+                  x = torch.randn(2, 4, 100, device=device)
+                  model = torch.nn.Conv1d(4, 8, 5).to(device)
+                  output = model(x)
+                  output.mean().backward()
+                  print("MPS forward/backward test passed")
+
+          # CPU CNN forward/backward compatibility test
+          model = torch.nn.Conv1d(4, 8, 5)
+          x = torch.randn(2, 4, 100)
+          output = model(x)
+          output.mean().backward()
+          assert model.weight.grad is not None
+          print("CPU CNN forward/backward test passed")
+          PY
+
+      - name: Run tests
+        run: pytest
+
+      - name: Build Docker image
+        if: runner.os == 'Linux'
+        run: docker build -t dna-accessibility .
+
+      - name: Test Docker image
+        if: runner.os == 'Linux'
+        run: docker run --rm dna-accessibility pytest
