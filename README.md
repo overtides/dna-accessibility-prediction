@@ -429,19 +429,96 @@ Individual experiment results can also be recorded using `save_run_record()`. Ru
 
 ## Testing
 
-Run the test suite from the project root:
+The project includes an automated test suite built with `pytest`. Tests cover configuration management, genomic preprocessing, sequence processing, model architecture, training and evaluation, experiment workflows, device selection, and cross-platform PyTorch compatibility.
+
+### Running Tests
+
+Run the complete test suite from the project root:
 
 ```bash
 pytest
 ```
 
-Tests are located in the `tests/` directory.
+Run tests with line coverage reporting:
 
-To run tests inside Docker:
+```bash
+python -m pytest \
+  --cov=config \
+  --cov=main \
+  --cov=experiment_pipeline \
+  --cov=grid_search \
+  --cov=frozen_backbone \
+  --cov=paths \
+  --cov=modeling \
+  --cov=preprocessing \
+  --cov-report=term-missing \
+  --cov-report=html
+```
+
+The terminal report displays the coverage percentage and any uncovered lines for each module. The HTML report provides a more detailed, line-by-line view and is saved in `htmlcov/`.
+
+Open the HTML report locally with:
+
+```bash
+open htmlcov/index.html
+```
+
+To run the tests inside Docker:
 
 ```bash
 docker run --rm -v "$PWD:/app" dna-accessibility pytest
 ```
+
+### Test Files
+
+All automated tests are located in the `tests/` directory.
+
+| Test File | Description |
+|---|---|
+| `test_config.py` | Tests configuration defaults, validation, loading nested settings from JSON, and saving configuration and experiment run records. |
+| `test_device.py` | Tests automatic device selection across NVIDIA CUDA, Apple MPS, and CPU, including device-selection priority. |
+| `test_evaluation_metrics.py` | Tests training and validation loss, accuracy, precision, recall, checkpoint saving, and metric plotting. |
+| `test_experiment_pipeline.py` | Tests standard and cross-tissue experiment workflows, including sequence processing, negative sample generation, and output paths. |
+| `test_frozen_backbone.py` | Tests pretrained checkpoint selection, random seed handling, and the frozen-backbone training workflow. |
+| `test_genomic_preprocessing.py` | Tests genomic preprocessing, BED filtering, genome setup, sequence extraction, and negative sample generation. |
+| `test_grid_search.py` | Tests grid-search dataset splitting, hyperparameter combinations, training epochs, metric logging, and resource setup. |
+| `test_main.py` | Tests main pipeline helper functions and the complete standard and cross-tissue experiment workflow. |
+| `test_model.py` | Tests CNN architecture, model initialization, forward passes, and input/output dimensions. |
+| `test_paths.py` | Tests project-relative path resolution and path handling. |
+| `test_sequence_processing.py` | Tests FASTA parsing, sequence filtering and trimming, dataset creation, label assignment, and one-hot encoding. |
+| `test_torch_compatability.py` | Tests PyTorch compatibility across supported environments. |
+
+### Latest Test Results
+
+The latest complete test run produced the following results:
+
+- **162 tests passed**
+- **0 tests failed**
+- **98% overall line coverage**
+
+Coverage by module:
+
+| Module | Line Coverage |
+|---|---:|
+| `config.py` | 100% |
+| `experiment_pipeline.py` | 100% |
+| `frozen_backbone.py` | 96% |
+| `grid_search.py` | 98% |
+| `main.py` | 97% |
+| `modeling/__init__.py` | 100% |
+| `modeling/custom_dataloader.py` | 100% |
+| `modeling/device.py` | 100% |
+| `modeling/model.py` | 100% |
+| `modeling/train.py` | 95% |
+| `paths.py` | 100% |
+| `preprocessing/__init__.py` | 100% |
+| `preprocessing/genomic_preprocessor.py` | 100% |
+| `preprocessing/sequence_processor.py` | 100% |
+| **Overall** | **98%** |
+
+Coverage represents the percentage of executable source lines exercised by the tests. It does not independently guarantee correctness or prove that every possible input and execution path has been tested.
+
+The test suite is also integrated into the project's GitHub Actions workflows to support automated testing across supported platforms.
 
 ## Repository Structure
 
@@ -466,7 +543,18 @@ dna-accessibility-prediction/
 ├── runs/
 │   └── .gitkeep
 ├── tests/
-│   └── test_paths.py
+│   ├── test_config.py
+│   ├── test_device.py
+│   ├── test_evaluation_metrics.py
+│   ├── test_experiment_pipeline.py
+│   ├── test_frozen_backbone.py
+│   ├── test_genomic_preprocessing.py
+│   ├── test_grid_search.py
+│   ├── test_main.py
+│   ├── test_model.py
+│   ├── test_paths.py
+│   ├── test_sequence_processing.py
+│   └── test_torch_compatability.py
 ├── paths.py
 ├── main.py
 ├── experiment_pipeline.py
@@ -482,6 +570,10 @@ dna-accessibility-prediction/
 ├── .gitignore
 └── README.md
 ```
+
+The `preprocessing/` package contains genomic interval processing and DNA sequence preparation. The `modeling/` package contains the CNN, dataset implementation, training logic, and device selection.
+
+The `tests/` directory contains automated unit and integration tests for the project's modules and experiment workflows.
 
 The `reference/` directory is used for the hg38 reference genome. The `runs/` directory stores generated datasets, model checkpoints, plots, configuration snapshots, and experiment records. These generated files are excluded from version control.
 
@@ -505,33 +597,31 @@ make clean-all
 
 ## Current Development Status
 
-The project has completed an initial model implementation and is undergoing further development.
+The project has completed its initial implementation, including genomic preprocessing, CNN model training, multiple experiment workflows, Docker support, and automated testing.
 
 ### Completed
 
 - Genomic preprocessing and negative sample generation.
-- DNA sequence extraction and one-hot encoding.
+- DNA sequence extraction, filtering, trimming, and one-hot encoding.
 - 1D CNN model implementation using PyTorch.
-- Multiple model experiments with configurable hyperparameters.
+- Standard, cross-tissue, grid-search, and frozen-backbone experiments.
+- Configurable experiment settings and JSON configuration support.
 - Project-relative path configuration.
-- Organized preprocessing and modeling modules into Python packages.
-- Initial automated tests for path handling.
-- Added random seed control for reproducibility.
-- Implemented automatic device selection for CPU, NVIDIA CUDA, and Apple MPS.
-- Added Docker environment configuration for running the standard pipeline, frozen-backbone experiment, and grid search.
-- Added Docker-based testing with pytest.
-- Added GitHub Actions workflows for automated testing across Linux and macOS.
-- Added multi-architecture Docker image publishing for Linux AMD64 and ARM64.
+- Random seed control for reproducibility.
+- Automatic device selection for CPU, NVIDIA CUDA, and Apple MPS.
+- Docker environment configuration for running experiments and tests.
+- GitHub Actions workflows for automated testing across Linux and macOS.
+- Multi-architecture Docker image publishing for Linux AMD64 and ARM64.
+- Automated unit and integration tests covering the project's major modules and workflows.
+- **98% overall line coverage across 162 passing tests.**
 
 ### Planned Improvements
 
-- Improve model checkpoint selection and evaluation.
-- Generate final evaluation metrics using the best model checkpoint.
-- Prevent genomic data leakage during dataset splitting.
-- Expand model evaluation with additional classification metrics.
-- Expand automated test coverage.
-- Validate Docker builds and execution across supported platforms.
-
+- Further investigate and prevent genomic data leakage during dataset splitting.
+- Refine model checkpoint selection and evaluation procedures.
+- Evaluate final model performance using appropriately held-out test data.
+- Explore additional classification metrics and model configurations.
+- Continue validating Docker execution and compatibility across supported platforms.
 ## Notes
 
 - Generated genomic files, model checkpoints, training logs, and experiment outputs are excluded from version control.
