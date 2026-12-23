@@ -5,6 +5,7 @@ numpy==1.26.4; platform_system == "Darwin" and platform_machine == "x86_64"
 scikit_learn==1.7.2
 torch==2.2.2; platform_system == "Darwin" and platform_machine == "x86_64"
 torch==2.6.0; platform_system == "Darwin" and platform_machine == "arm64"
-torch==2.6.0; platform_system == "Linux"torchvision==0.21.0
+torch==2.6.0; platform_system == "Linux"
+torchvision==0.21.0
 tensorboard==2.22.0
 pytest==9.2.0
