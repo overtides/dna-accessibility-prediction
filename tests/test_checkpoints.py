@@ -39,7 +39,7 @@ def test_save_checkpoint_stores_weights_and_metadata(tmp_path):
     optimizer = torch.optim.Adam(model.parameters())
 
     path = save_checkpoint(
-        tmp_path / "best.pth", model, epoch=3, metrics={"test_acc": 0.9},
+        tmp_path / "best.pth", model, epoch=3, metrics={"val_acc": 0.9},
         optimizer=optimizer, exp_name="Experiment_1",
     )
 
@@ -47,7 +47,7 @@ def test_save_checkpoint_stores_weights_and_metadata(tmp_path):
     assert data["format_version"] == CHECKPOINT_FORMAT_VERSION
     assert data["epoch"] == 3
     assert data["exp_name"] == "Experiment_1"
-    assert data["metrics"] == {"test_acc": 0.9}
+    assert data["metrics"] == {"val_acc": 0.9}
     assert data["model_config"] == {"seq_len": 64, "kernel_size": 5}
     assert "optimizer_state_dict" in data
     assert not path.with_name("best.pth.tmp").exists()
@@ -153,12 +153,12 @@ def test_restore_training_state_requires_optimizer_state(tmp_path):
 
 
 def test_update_manifest_tracks_best_and_last(tmp_path):
-    update_manifest(tmp_path, "best", tmp_path / "best.pth", 2, {"test_acc": 0.8})
-    update_manifest(tmp_path, "last", tmp_path / "last.pth", 5, {"test_acc": 0.7})
+    update_manifest(tmp_path, "best", tmp_path / "best.pth", 2, {"val_acc": 0.8})
+    update_manifest(tmp_path, "last", tmp_path / "last.pth", 5, {"val_acc": 0.7})
 
     manifest = json.loads((tmp_path / "manifest.json").read_text())
 
-    assert manifest["best"] == {"file": "best.pth", "epoch": 2, "metrics": {"test_acc": 0.8}}
+    assert manifest["best"] == {"file": "best.pth", "epoch": 2, "metrics": {"val_acc": 0.8}}
     assert manifest["last"]["epoch"] == 5
 
 
@@ -235,7 +235,7 @@ def test_trainer_saves_best_and_last(runs_dir):
     best = load_checkpoint(ckpt_dir / "best.pth")
     last = load_checkpoint(ckpt_dir / "last.pth")
 
-    assert best["epoch"] == 2 and best["metrics"]["test_acc"] == 0.8
+    assert best["epoch"] == 2 and best["metrics"]["val_acc"] == 0.8
     assert last["epoch"] == 3 and "optimizer_state_dict" in last
     assert trainer.best_model == ckpt_dir / "best.pth"
     assert sorted(p.name for p in ckpt_dir.iterdir()) == ["best.pth", "last.pth", "manifest.json"]

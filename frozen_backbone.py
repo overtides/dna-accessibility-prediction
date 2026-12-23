@@ -162,9 +162,10 @@ def main(config_path=None):
         chroms.append(all_chroms[original_index])
 
     # Split by chromosome so similar neighboring sequences stay in the same split
-    train_dataset, validation_dataset, test_dataset = split_by_chromosome(
-        dataset, chroms, set(cfg.split.val_chroms), set(cfg.split.test_chroms)
-    )
+    train_dataset, validation_dataset, test_dataset = split_by_chromosome(dataset, chroms, set(cfg.split.val_chroms), set(cfg.split.test_chroms))
+
+    if len(validation_dataset) == 0:
+        raise ValueError("Validation split is empty. Check cfg.split.val_chroms.")
 
     check_no_chromosome_overlap(chroms, train_dataset, validation_dataset, test_dataset)
 
@@ -234,34 +235,32 @@ def main(config_path=None):
     for epoch in range(EPOCHS):
         train_loss, train_acc = trainer.train_epoch(epoch)
         val_loss, val_acc = trainer.val_epoch(epoch)
-        test_loss, test_acc = trainer.test_model(test_loader)
 
-        history.append({"epoch": epoch + 1, "train_loss": train_loss, "train_acc": train_acc,
-            "val_loss": val_loss, "val_acc": val_acc, "test_loss": test_loss, "test_acc": test_acc})
+        history.append({"epoch": epoch + 1, "train_loss": train_loss, "train_acc": train_acc, "val_loss": val_loss, "val_acc": val_acc})
 
         trainer.writer.add_scalar("Loss/train", train_loss, epoch)
         trainer.writer.add_scalar("Loss/val", val_loss, epoch)
-        trainer.writer.add_scalar("Loss/test", test_loss, epoch)
-        trainer.writer.add_scalar("Acc/test", test_acc, epoch)
 
-        trainer.save_best_model(test_acc, epoch, exp_name=EXP_NAME, metrics={
+        trainer.save_best_model(val_acc, epoch, exp_name=EXP_NAME, metrics={
             "train_loss": train_loss,
             "train_acc": train_acc,
             "val_loss": val_loss,
             "val_acc": val_acc,
-            "test_loss": test_loss,
             },)
         
         print(f"Epoch {epoch + 1}/{trainer.num_epochs}:"
               f"Train loss: {train_loss:.4f}, Train acc: {train_acc:.4f} | "
-              f"Validation loss: {val_loss:.4f}, Validation acc: {val_acc:.4f} | "
-              f"Test loss: {test_loss:.4f}, Test acc: {test_acc:.4f}")
-        
-        save_run_record(trainer.exp_dir / "results.json", cfg, EXP_NAME, EXP_NAME, history,
-            extra={**vars(fz), "seq_len": SEQ_LEN, "pretrained_checkpoint": str(best_model)},)
+              f"Validation loss: {val_loss:.4f}, Validation acc: {val_acc:.4f}")
 
-    # One confusion matrix, from the best saved checkpoint.
+    # Evaluate the selected best checkpoint on the held-out test set.
     trainer.plot_best_confusion_matrix(test_loader, exp_name=EXP_NAME)
+
+    test_loss, test_acc = trainer.test_model(test_loader)
+    print(f"Final test loss: {test_loss:.4f}, Final test acc: {test_acc:.4f}")
+
+    save_run_record(trainer.exp_dir / "results.json", cfg, EXP_NAME, EXP_NAME, history,
+        extra={**vars(fz), "seq_len": SEQ_LEN, "pretrained_checkpoint": str(best_model), "final_test_loss": test_loss, "final_test_acc": test_acc,},)
+
     trainer.writer.close()
     print("Frozen backbone experiment finished")
 

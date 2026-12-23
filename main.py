@@ -243,8 +243,16 @@ def main(config_path=None):
     exp5_train_dataset = SequenceDataset(pos_file=resolve_path("runs/exp5_pos.fa"), neg_file=resolve_path("runs/exp5_neg.fa"))
     exp5_test_dataset = SequenceDataset(pos_file=resolve_path("runs/exp5_test_pos.fa"), neg_file=resolve_path("runs/exp5_test_neg.fa"))
 
+    exp5_all_chroms = get_chromosomes("runs/exp5_pos.fa") + get_chromosomes("runs/exp5_neg.fa")
+
     exp5_train_dataset = balance_dataset(exp5_train_dataset, min(pre_cfg.balance_count, len(exp5_train_dataset)))
     exp5_test_dataset = balance_dataset(exp5_test_dataset, min(pre_cfg.balance_count, len(exp5_test_dataset)))
+
+    exp5_train_chroms = []
+
+    for i in exp5_train_dataset.indices:
+        chrom = exp5_all_chroms[i]
+        exp5_train_chroms.append(chrom)
     
     print("Exp5 train size:", len(exp5_train_dataset))
     print("Exp5 test size:", len(exp5_test_dataset))
@@ -257,9 +265,10 @@ def main(config_path=None):
     if len(chroms) != len(dataset):
         raise ValueError(f"Chromosome list ({len(chroms)}) does not match dataset size ({len(dataset)})")
 
-    train_dataset, val_dataset, test_dataset = split_by_chromosome(
-        dataset, chroms, set(cfg.split.val_chroms), set(cfg.split.test_chroms)
-    )
+    train_dataset, val_dataset, test_dataset = split_by_chromosome(dataset, chroms, set(cfg.split.val_chroms), set(cfg.split.test_chroms))
+
+    if len(val_dataset) == 0:
+        raise ValueError("Validation split is empty. Check cfg.split.val_chroms.")
 
     check_no_chromosome_overlap(chroms, train_dataset, val_dataset, test_dataset)
 
@@ -274,18 +283,22 @@ def main(config_path=None):
             train_data, val_data, test_data = train_dataset, val_dataset, test_dataset
 
         else:
-            train_data = exp5_train_dataset
-            val_data = None
+            train_data, val_data, _ = split_by_chromosome(
+                exp5_train_dataset,
+                exp5_train_chroms,
+                set(cfg.split.val_chroms),
+                set(),
+            )
+
+            if len(val_data) == 0:
+                raise ValueError("Experiment 5 validation split is empty. Check cfg.split.val_chroms.")
+
             test_data = exp5_test_dataset
 
         train_loader = DataLoader(train_data, batch_size=exp.batch_size, shuffle=True, num_workers=cfg.num_workers, generator=generator)
         test_loader = DataLoader(test_data, batch_size=exp.batch_size, shuffle=False, num_workers=cfg.num_workers)
 
-        if val_data is not None:
-            val_loader = DataLoader(val_data, batch_size=exp.batch_size, shuffle=False, num_workers=cfg.num_workers)
-
-        else:
-            val_loader = None
+        val_loader = DataLoader(val_data,batch_size=exp.batch_size, shuffle=False, num_workers=cfg.num_workers,)
 
         model = Net(seq_len=seq_len, kernel_size=exp.kernel_size).to(device)
         optimizer = torch.optim.Adam(model.parameters(), lr=exp.learning_rate)
@@ -301,28 +314,17 @@ def main(config_path=None):
             train_loss, train_acc = trainer.train_epoch(epoch)
             record = {"epoch": epoch + 1, "train_loss": train_loss, "train_acc": train_acc}
 
-            if val_loader is not None:
-                val_loss, val_acc = trainer.val_epoch(epoch)
-                record.update(val_loss=val_loss, val_acc=val_acc)
-                print(
-                    f"Epoch {epoch + 1}/{trainer.num_epochs} - "
-                    f"Train loss: {train_loss:.4f}, "
-                    f"Train acc: {train_acc:.4f} | "
-                    f"Val loss: {val_loss:.4f}, "
-                    f"Val acc: {val_acc:.4f}"
-                )
+            val_loss, val_acc = trainer.val_epoch(epoch)
+            record.update(val_loss=val_loss, val_acc=val_acc)
 
-            else:
-                print(
-                    f"Epoch {epoch + 1}/{trainer.num_epochs} - "
-                    f"Train loss: {train_loss:.4f}, "
-                    f"Train acc: {train_acc:.4f}"
-                )
-
-            test_loss, test_acc = trainer.test_model(test_loader)
-            record.update(test_loss=test_loss, test_acc=test_acc)
+            print(
+                f"Epoch {epoch + 1}/{trainer.num_epochs} - "
+                f"Train loss: {train_loss:.4f}, "
+                f"Train acc: {train_acc:.4f} | "
+                f"Val loss: {val_loss:.4f}, "
+                f"Val acc: {val_acc:.4f}")
+            
             history.append(record)
-            print(f"Test loss: {test_loss:.4f}, Test acc: {test_acc:.4f}")
 
             metrics = {}
 
@@ -330,15 +332,15 @@ def main(config_path=None):
                 if k != "epoch":
                     metrics[k] = v
 
-            trainer.save_best_model(test_acc, epoch, exp_name=exp_name, metrics=metrics)
-
-            trainer.writer.add_scalar("Loss/test", test_loss, epoch)
-            trainer.writer.add_scalar("Accuracy/test", test_acc, epoch)
+            trainer.save_best_model(val_acc, epoch, exp_name=exp_name, metrics=metrics)
 
             trainer.graph_metrics(exp_name=f"Experiment {i}")
 
         trainer.plot_best_confusion_matrix(test_loader, exp_name=f"Experiment {i}")
-        
+
+        test_loss, test_acc = trainer.test_model(test_loader)
+        print(f"Final test loss: {test_loss:.4f}, Final test acc: {test_acc:.4f}")       
+
         # Save this experiment's settings next to its results.
         save_run_record(
             trainer.exp_dir / "results.json",
@@ -349,7 +351,9 @@ def main(config_path=None):
             extra={
                 **vars(exp),
                 "seq_len": seq_len,
-                "cross_tissue": i > n_standard
+                "cross_tissue": i > n_standard,
+                "final_test_loss": test_loss,
+                "final_test_acc": test_acc,
             },
         )
 
