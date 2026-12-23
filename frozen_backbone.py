@@ -12,7 +12,10 @@ import torch
 import torch.nn as nn
 
 from Bio import SeqIO
-from torch.utils.data import DataLoader, random_split
+from torch.utils.data import DataLoader
+from config import load_config, save_config, save_run_record
+from splits import get_chromosomes, split_by_chromosome, check_no_chromosome_overlap
+from paths import RUNS_DIR, resolve_path
 
 from modeling.model import Net
 from modeling.train import Train
@@ -136,22 +139,32 @@ def main(config_path=None):
     pad_or_trim_fasta_biopython(frozen_neg_raw, frozen_neg, SEQ_LEN)
 
     dataset = SequenceDataset(pos_file=frozen_pos, neg_file=frozen_neg)
+
+    # Chromosome for every item in the unbalanced dataset (all positives, then all negatives)
+    all_chroms = get_chromosomes(frozen_pos) + get_chromosomes(frozen_neg)
+
+    if len(all_chroms) != len(dataset):
+        raise ValueError(f"Chromosome list ({len(all_chroms)}) does not match dataset size ({len(dataset)})")
+
     dataset = balance_dataset(dataset, pre_cfg.balance_count)
     print(f"Balanced dataset size: {len(dataset)}")
 
-    # Split dataset into training, validation, and test subsets.
-    total_length = len(dataset)
-    train_length = int(cfg.split.train * total_length)
-    validation_length = int(cfg.split.val * total_length)
-    test_length = total_length - train_length - validation_length
+    # balance_dataset returns a shuffled Subset, so look up each item's chromosome through its original index
+    chroms = []
 
-    split_sizes = [train_length, validation_length, test_length]
+    for original_index in dataset.indices:
+        chroms.append(all_chroms[original_index])
 
-    splits = random_split(dataset, split_sizes, generator=generator)
+    # Split by chromosome so similar neighboring sequences stay in the same split
+    train_dataset, validation_dataset, test_dataset = split_by_chromosome(
+        dataset, chroms, set(cfg.split.val_chroms), set(cfg.split.test_chroms)
+    )
 
-    train_dataset = splits[0]
-    validation_dataset = splits[1]
-    test_dataset = splits[2]
+    check_no_chromosome_overlap(chroms, train_dataset, validation_dataset, test_dataset)
+
+    train_length = len(train_dataset)
+    validation_length = len(validation_dataset)
+    test_length = len(test_dataset)
 
     # Create dataloaders
     train_loader = DataLoader(train_dataset, batch_size=BATCH_SIZE, shuffle=True, num_workers=cfg.num_workers, generator=generator)
@@ -159,7 +172,7 @@ def main(config_path=None):
     test_loader = DataLoader(test_dataset, batch_size=BATCH_SIZE, shuffle=False, num_workers=cfg.num_workers)
 
     print(f"Train: {train_length}, Val: {validation_length}, Test: {test_length}")
-
+    
     # Load the pretrained convolutional weights.
     best_model = find_best_model("Experiment_1")
     model = Net(seq_len=SEQ_LEN, kernel_size=KERNEL_SIZE).to(device)

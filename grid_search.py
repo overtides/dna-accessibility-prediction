@@ -2,8 +2,7 @@
 # Run a grid search over CNN hyperparameters.
 
 import torch
-
-from torch.utils.data import DataLoader, random_split
+from torch.utils.data import DataLoader
 
 from modeling.model import Net
 from modeling.train import Train
@@ -11,10 +10,13 @@ from modeling.custom_dataloader import SequenceDataset
 
 from preprocessing.sequence_processor import SequenceProcessor
 
+from config import load_config
+from splits import get_chromosomes, split_by_chromosome, check_no_chromosome_overlap
 from paths import resolve_path
 
 
-def grid_search(pos_file="runs/final_pos.fa", neg_file="runs/final_neg.fa"):
+def grid_search(pos_file="runs/final_pos.fa", neg_file="runs/final_neg.fa", config_path=None):
+    cfg = load_config(config_path)
     pos_file = resolve_path(pos_file)
     neg_file = resolve_path(neg_file)
 
@@ -28,21 +30,16 @@ def grid_search(pos_file="runs/final_pos.fa", neg_file="runs/final_neg.fa"):
 
     # Load dataset.
     dataset = SequenceDataset(pos_file=pos_file, neg_file=neg_file)
-    total_length = len(dataset)
 
-    # Split dataset: 70/15/15
-    train_length = int(0.7 * total_length)
-    validation_length = int(0.15 * total_length)
-    test_length = total_length - train_length - validation_length
+    # Split by chromosome so similar neighboring sequences stay in the same split
+    chroms = get_chromosomes(pos_file) + get_chromosomes(neg_file)
 
-    split_sizes = [train_length, validation_length, test_length]
+    if len(chroms) != len(dataset):
+        raise ValueError(f"Chromosome list ({len(chroms)}) does not match dataset size ({len(dataset)})")
 
-    # Randomly shuffle and split non-overlapping training subsets
-    splits = random_split(dataset, split_sizes)
-    train_dataset = splits[0]
-    validation_dataset = splits[1]
-    test_dataset = splits[2]
+    train_dataset, validation_dataset, test_dataset = split_by_chromosome(dataset, chroms, set(cfg.split.val_chroms), set(cfg.split.test_chroms))
 
+    check_no_chromosome_overlap(chroms, train_dataset, validation_dataset, test_dataset)
     device = torch.device("cpu")
 
     # Iterate through different combinations

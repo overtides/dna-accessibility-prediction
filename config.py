@@ -21,8 +21,8 @@ class PreprocessingConfig:
 
 @dataclass
 class SplitConfig:
-    train: float = 0.7
-    val: float = 0.15
+    val_chroms: List[str] = field(default_factory=lambda: ["chr11", "chr12", "chr13"])
+    test_chroms: List[str] = field(default_factory=lambda: ["chr8", "chr9", "chr10"])
 
 @dataclass
 class ModelConfig:
@@ -80,9 +80,12 @@ class Config:
                 f"Expected {expected} entries in 'experiments' "
                 f"({len(self.beds)} standard + 1 cross-tissue), got {len(self.experiments)}")
 
-        if not (0 < self.split.train and 0 < self.split.val and self.split.train + self.split.val < 1):
-            raise ValueError("split.train and split.val must be > 0 and sum to < 1")
+        if not self.split.val_chroms or not self.split.test_chroms:
+            raise ValueError("split.val_chroms and split.test_chroms must not be empty")
 
+        if set(self.split.val_chroms) & set(self.split.test_chroms):
+            raise ValueError("split.val_chroms and split.test_chroms must not overlap")
+        
         for exp in [*self.experiments, self.frozen]:
             if exp.kernel_size < 1 or exp.batch_size < 1 or exp.epochs < 1 or exp.learning_rate <= 0:
                 raise ValueError(f"Invalid model settings: {exp}")

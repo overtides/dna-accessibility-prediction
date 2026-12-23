@@ -12,7 +12,9 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from torch.utils.data import random_split, DataLoader
+from torch.utils.data import DataLoader
+from splits import get_chromosomes, split_by_chromosome, check_no_chromosome_overlap
+
 from Bio import SeqIO
 from Bio.Seq import Seq
 
@@ -249,14 +251,19 @@ def main(config_path=None):
     print("Dataset size (NOT for exp5):", len(dataset))
     print("Example item:", dataset[0])
 
-    # Splits dataset into train/val/test
-    total_len = len(dataset)
-    train_len = int(cfg.split.train * total_len)
-    val_len = int(cfg.split.val * total_len)
-    test_len = total_len - train_len - val_len
+    # Split by chromosome
+    chroms = get_chromosomes("runs/final_pos.fa") + get_chromosomes("runs/final_neg.fa")
 
-    train_dataset, val_dataset, test_dataset = random_split(dataset, [train_len, val_len, test_len], generator=generator)
+    if len(chroms) != len(dataset):
+        raise ValueError(f"Chromosome list ({len(chroms)}) does not match dataset size ({len(dataset)})")
 
+    train_dataset, val_dataset, test_dataset = split_by_chromosome(
+        dataset, chroms, set(cfg.split.val_chroms), set(cfg.split.test_chroms)
+    )
+
+    check_no_chromosome_overlap(chroms, train_dataset, val_dataset, test_dataset)
+
+    print(f"Train/val/test sizes: {len(train_dataset)}/{len(val_dataset)}/{len(test_dataset)}")
     # Step 9: train and evaluate models (settings come from cfg.experiments).
     for i, exp in enumerate(cfg.experiments, 1):
         exp_name = f"Experiment_{i}"

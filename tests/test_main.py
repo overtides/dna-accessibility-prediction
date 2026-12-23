@@ -1,9 +1,9 @@
 # test_main.py
-
 # Tests for main pipeline helpers, file handling, dataset balancing, seeding, and startup.
 
 import random
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import numpy as np
@@ -197,8 +197,6 @@ def test_main_starts_preprocessing(tmp_path, monkeypatch):
 
 
 def test_main_runs_complete_pipeline(tmp_path, monkeypatch):
-    from types import SimpleNamespace
-
     cfg = Config()
     cfg.beds = ["standard.bed"]
     cfg.cross_tissue_beds = ["blood.bed", "body_fluid.bed"]
@@ -258,12 +256,23 @@ def test_main_runs_complete_pipeline(tmp_path, monkeypatch):
         Mock(),
     )
 
+    def fake_parse(fasta_file, *args, **kwargs):
+        if "final_pos" in str(fasta_file):
+            records = [
+                SimpleNamespace(id="chr1:0-100", seq="A" * 100),
+                SimpleNamespace(id="chr11:0-100", seq="C" * 100),
+            ]
+        else:
+            records = [
+                SimpleNamespace(id="chr2:0-100", seq="G" * 100),
+                SimpleNamespace(id="chr8:0-100", seq="T" * 100),
+            ]
+        return iter(records)
+
     monkeypatch.setattr(
         main.SeqIO,
         "parse",
-        lambda *args, **kwargs: iter([
-            SimpleNamespace(seq="A" * 100)
-        ]),
+        fake_parse,
     )
 
     class FakeDataset:
@@ -282,15 +291,6 @@ def test_main_runs_complete_pipeline(tmp_path, monkeypatch):
         "balance_dataset",
         lambda dataset, count: dataset,
     )
-
-    split_datasets = [
-        FakeDataset(),
-        FakeDataset(),
-        FakeDataset(),
-    ]
-
-    random_split_mock = Mock(return_value=split_datasets)
-    monkeypatch.setattr(main, "random_split", random_split_mock)
 
     loader_calls = []
 
@@ -351,8 +351,7 @@ def test_main_runs_complete_pipeline(tmp_path, monkeypatch):
     # Exp5 FASTA files are padded or trimmed.
     assert main.pad_or_trim_fasta_biopython.call_count == 4
 
-    # Dataset splitting and DataLoader creation.
-    random_split_mock.assert_called_once()
+    # Chromosome splitting and DataLoader creation.
     assert len(loader_calls) == 5
 
     # Both experiments complete one training epoch.
