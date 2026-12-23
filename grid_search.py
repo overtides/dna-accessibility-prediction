@@ -88,6 +88,8 @@ def grid_search(pos_file="runs/final_pos.fa", neg_file="runs/final_neg.fa"):
                           f"Train loss: {train_loss:.4f}, Train acc: {train_acc:.4f} | "
                           f"Validation loss: {val_loss:.4f}, Validation acc: {val_acc:.4f} | "
                           f"Test loss: {test_loss:.4f}, Test acc: {test_acc:.4f}")
+                
+                trainer.graph_metrics()
                     
                 # Log final metrics to HParams
                 hparam_dict = {"learning_rate": lr, "batch_size": bs, "kernel_size": ks}
