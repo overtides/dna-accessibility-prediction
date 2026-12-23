@@ -266,6 +266,8 @@ def test_main_loads_config_and_starts_preprocessing(tmp_path, monkeypatch):
     trainer = Mock()
     trainer.model = model_mock
     trainer.num_epochs = 1
+    trainer.exp_dir = tmp_path / "runs" / "FrozenBackbone"
+    trainer.exp_dir.mkdir(parents=True, exist_ok=True)
     trainer.train_epoch.return_value = (0.5, 0.8)
     trainer.val_epoch.return_value = (0.4, 0.85)
     trainer.test_model.return_value = (0.3, 0.9)

@@ -323,6 +323,8 @@ def test_main_runs_complete_pipeline(tmp_path, monkeypatch):
         def __init__(self, **kwargs):
             self.model = kwargs["model"]
             self.num_epochs = kwargs["num_epochs"]
+            self.exp_dir = tmp_path / "runs" / kwargs["exp_name"]
+            self.exp_dir.mkdir(parents=True, exist_ok=True)
             self.writer = Mock()
             self.train_epoch = Mock(return_value=(0.5, 0.8))
             self.val_epoch = Mock(return_value=(0.4, 0.85))

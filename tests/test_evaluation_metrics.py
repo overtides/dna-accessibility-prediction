@@ -144,7 +144,7 @@ def test_plot_confusion_matrix_saves_output(trainer, tmp_path):
         exp_name="TestExperiment"
     )
 
-    output_file = tmp_path / "TestExperiment_confusion_matrix.png"
+    output_file = trainer.exp_dir / "confusion_matrix.png"
 
     assert output_file.exists()
     assert output_file.stat().st_size > 0
@@ -156,15 +156,13 @@ def test_graph_metrics_saves_output(trainer, tmp_path):
 
     trainer.graph_metrics(exp_name="TestExperiment")
 
-    output_file = tmp_path / "TestExperiment_metrics.png"
+    output_file = trainer.exp_dir / "metrics.png"
 
     assert output_file.exists()
     assert output_file.stat().st_size > 0
 
 
-def test_confusion_matrix_returns_zero_precision_and_recall_when_no_positive_predictions(
-    trainer
-):
+def test_confusion_matrix_returns_zero_precision_and_recall_when_no_positive_predictions(trainer):
     inputs = torch.tensor([[-1.0], [-1.0]])
     labels = torch.tensor([0.0, 1.0])
 

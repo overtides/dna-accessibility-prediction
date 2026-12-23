@@ -40,17 +40,20 @@ def set_seed(seed):
         torch.mps.manual_seed(seed)
 
 def find_best_model(exp_name="Experiment_1"):
-    # Find the best checkpoint in the project runs directory.
-    checkpoint_pattern = resolve_path(f"runs/best_{exp_name}_epoch*.pth")
-    matches = glob.glob(str(checkpoint_pattern))
+    checkpoint_dir = resolve_path(f"runs/{exp_name}/checkpoints")
+    checkpoint_pattern = str(checkpoint_dir / "best_epoch*.pth")
+    matches = glob.glob(checkpoint_pattern)
 
     if not matches:
         raise FileNotFoundError(
-            f"No checkpoint found for {exp_name} in the runs directory. "
-            "Try running main.py or grid_search.py first."
+            f"No checkpoint found for {exp_name} in {checkpoint_dir}. "
+            "Try running main.py first."
         )
-    
-    best = max(matches, key=lambda path: int(path.split("_epoch")[-1].split(".pth")[0]))
+
+    best = max(
+        matches,
+        key=lambda path: int(path.split("_epoch")[-1].split(".pth")[0])
+    )
 
     print(f"Checkpoint used: {best}")
     return best
@@ -230,7 +233,7 @@ def main(config_path=None):
               f"Validation loss: {val_loss:.4f}, Validation acc: {val_acc:.4f} | "
               f"Test loss: {test_loss:.4f}, Test acc: {test_acc:.4f}")
         
-        save_run_record(RUNS_DIR / f"{EXP_NAME}_results.json", cfg, EXP_NAME, EXP_NAME, history,
+        save_run_record(trainer.exp_dir / "results.json", cfg, EXP_NAME, EXP_NAME, history,
             extra={**vars(fz), "seq_len": SEQ_LEN, "pretrained_checkpoint": str(best_model)},)
 
     trainer.writer.close()

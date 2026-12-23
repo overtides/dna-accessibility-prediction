@@ -327,7 +327,7 @@ def main(config_path=None):
 
         # Save this experiment's settings next to its results.
         save_run_record(
-            RUNS_DIR / f"{exp_name}_results.json",
+            trainer.exp_dir / "results.json",
             cfg,
             i,
             exp_name,

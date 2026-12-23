@@ -4,6 +4,8 @@
 import torch
 import torch.nn as nn
 
+import json
+
 from sklearn.metrics import confusion_matrix, ConfusionMatrixDisplay, precision_score, recall_score
 
 import matplotlib
@@ -32,12 +34,13 @@ class Train:
         self.val_losses = []
         self.val_accuracies = []
 
-        # Store TensorBoard logs under the project runs directory.
-        log_dir = resolve_path(RUNS_DIR / exp_name)
-        log_dir.mkdir(parents=True, exist_ok=True)
-        self.writer = SummaryWriter(log_dir=str(log_dir))
-
+        # Reuse the experiment directory for all outputs.
         self.exp_name = exp_name
+        self.exp_dir = resolve_path(RUNS_DIR / exp_name)
+        self.exp_dir.mkdir(parents=True, exist_ok=True)
+
+        # Store TensorBoard logs in the experiment directory.
+        self.writer = SummaryWriter(log_dir=str(self.exp_dir))
 
         # Checkpoint tracking.
         self.best_acc = 0.0
@@ -143,9 +146,8 @@ class Train:
 
         plt.tight_layout()
 
-        # Save metric plot under the project runs directory.
-        output_file = resolve_path(RUNS_DIR / f"{exp_name}_metrics.png")
-        output_file.parent.mkdir(parents=True, exist_ok=True)
+        # Save training and validation plots in the experiment directory.
+        output_file = self.exp_dir / "metrics.png"
 
         plt.savefig(output_file)
         plt.close()
@@ -180,9 +182,8 @@ class Train:
         disp.plot(cmap=plt.cm.Blues, ax=ax)
         ax.set_title(f"{exp_name} Confusion Matrix")
 
-        # Save confusion matrix under the project runs directory.
-        output_file = resolve_path(RUNS_DIR / f"{exp_name}_confusion_matrix.png")
-        output_file.parent.mkdir(parents=True, exist_ok=True)
+        # Save confusion matrix in the experiment directory.
+        output_file = self.exp_dir / "confusion_matrix.png"
 
         fig.savefig(output_file)
 
@@ -192,6 +193,17 @@ class Train:
 
         precision = precision_score(all_labels, all_preds, zero_division=0)
         recall = recall_score(all_labels, all_preds, zero_division=0)
+
+        evaluation_metrics = {
+            "precision": precision,
+            "recall": recall,
+            "confusion_matrix": cm.tolist()
+        }
+
+        metrics_file = self.exp_dir / "evaluation_metrics.json"
+
+        with metrics_file.open("w") as f:
+            json.dump(evaluation_metrics, f, indent=4)
 
         print(f"Precision: {precision:.4f} || Recall: {recall:.4f}")
 
@@ -206,10 +218,12 @@ class Train:
         if test_acc > self.best_acc:
             self.best_acc = test_acc
 
-            # Save checkpoints under the project runs directory.
-            self.best_model = resolve_path(RUNS_DIR / f"best_{exp_name}_epoch{epoch + 1}.pth")
-            self.best_model.parent.mkdir(parents=True, exist_ok=True)
+            # Save checkpoints inside the experiment directory.
+            checkpoint_dir = self.exp_dir / "checkpoints"
+            checkpoint_dir.mkdir(parents=True, exist_ok=True)
 
+            self.best_model = checkpoint_dir / f"best_epoch{epoch + 1}.pth"
+            
             torch.save(self.model.state_dict(), self.best_model)
 
             print(
