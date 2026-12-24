@@ -200,7 +200,7 @@ python -m modeling.evaluate Experiment_1
 By default, the evaluator:
 - Loads `best.pth` from the specified experiment.
 - Evaluates on the held-out test split.
-- Reports loss, accuracy, precision, recall, and a confusion matrix.
+- Reports loss, accuracy, precision, recall, F1-score, and a confusion matrix.
 - Saves a JSON report in the experiment directory.
 
 The default output is:
@@ -581,7 +581,7 @@ All automated tests are located in the `tests/` directory.
 | `test_config.py` | Tests configuration defaults, validation, chromosome split settings, loading nested settings from JSON, and saving configuration and experiment run records. |
 | `test_device.py` | Tests automatic device selection across NVIDIA CUDA, Apple MPS, and CPU, including device-selection priority. |
 | `test_evaluate.py` | Tests independent checkpoint evaluation, evaluation metrics, chromosome-based split selection, and evaluation report output. |
-| `test_evaluation_metrics.py` | Tests training and validation loss, accuracy, precision, recall, checkpoint saving, and metric plotting. |
+| `test_evaluation_metrics.py` | Tests training and validation loss, accuracy, precision, recall, F1-score, checkpoint saving, and metric plotting. |
 | `test_experiment_pipeline.py` | Tests standard and cross-tissue experiment workflows, including sequence processing, negative sample generation, and output paths. |
 | `test_frozen_backbone.py` | Tests pretrained checkpoint selection, random seed handling, chromosome-based dataset splitting, and the frozen-backbone training workflow. |
 | `test_genomic_preprocessing.py` | Tests genomic preprocessing, BED filtering, genome setup, sequence extraction, and negative sample generation. |

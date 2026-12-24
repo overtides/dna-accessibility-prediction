@@ -5,6 +5,7 @@ import pytest
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader, TensorDataset
+from sklearn.metrics import f1_score
 
 import modeling.train as train_module
 from modeling.train import Train
@@ -129,13 +130,14 @@ def test_test_model_returns_loss_and_accuracy(trainer):
 
 
 def test_plot_confusion_matrix_calculates_precision_and_recall(trainer):
-    precision, recall = trainer.plot_confusion_matrix(
+    precision, recall, f1 = trainer.plot_confusion_matrix(
         trainer.train_loader,
         exp_name="TestExperiment"
     )
 
     assert precision == pytest.approx(1.0)
     assert recall == pytest.approx(1.0)
+    assert f1 == pytest.approx(1.0)
 
 
 def test_plot_confusion_matrix_saves_output(trainer, tmp_path):
@@ -171,10 +173,17 @@ def test_confusion_matrix_returns_zero_precision_and_recall_when_no_positive_pre
         batch_size=2
     )
 
-    precision, recall = trainer.plot_confusion_matrix(
+    precision, recall, f1 = trainer.plot_confusion_matrix(
         loader,
         exp_name="NoPositivePredictions"
     )
 
     assert precision == 0.0
     assert recall == 0.0
+    assert f1 == 0.0
+
+def test_f1_score_calculation():
+    labels = [1, 1, 0, 0]
+    predictions = [1, 0, 1, 0]
+
+    assert f1_score(labels, predictions, zero_division=0) == 0.5
