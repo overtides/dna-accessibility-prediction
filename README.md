@@ -187,6 +187,7 @@ runs/
 
 Checkpoints store model weights, model configuration, epoch, experiment name, timestamp, and recorded metrics. Training checkpoints can also store optimizer state.
 
+Checkpoint selection: The best model checkpoint is selected based on validation accuracy during training. The test set is held out and used only for final model evaluation.
 ### Independent Checkpoint Evaluation
 
 The project supports evaluating saved checkpoints without rerunning training.
@@ -226,6 +227,28 @@ python -m modeling.evaluate Experiment_1 --split all
 ```
 
 The evaluator also supports custom FASTA files, configuration files, batch sizes, and output paths. Use `--help` to see all available arguments.
+
+### Evaluation Metrics
+
+The model uses the following classification metrics to evaluate its ability to distinguish accessible and inaccessible genomic regions:
+
+| Metric | Description |
+|---|---|
+| Accuracy | Proportion of all predictions that are correct. |
+| Precision | Proportion of predicted accessible regions that are actually accessible. |
+| Recall | Proportion of actual accessible regions correctly identified. |
+| F1-score | Harmonic mean of precision and recall. |
+| Specificity | Proportion of actual inaccessible regions correctly identified. |
+| Matthews correlation coefficient (MCC) | Balanced measure of the correlation between predicted and actual labels. |
+| Confusion Matrix | Shows true negatives, false positives, false negatives, and true positives. |
+
+Specificity is calculated as:
+
+**Specificity** = `TN / (TN + FP)`
+
+where TN represents true negatives and FP represents false positives.
+
+These metrics are calculated during model evaluation. Validation F1-score is also tracked during training.
 
 ## Running with Docker
 
@@ -314,7 +337,60 @@ docker run --rm -v "$PWD:/app" dna-accessibility python grid_search.py
 
 The default Docker command runs `main.py`. To run another script, specify its command after the image name.
 
-### 5. Evaluate a Checkpoint in Docker
+
+### 5. Launch TensorBoard with Docker
+
+Training metrics are logged using TensorBoard to monitor model performance across epochs and compare experiments.
+
+
+From the project root directory, run:
+
+```bash
+docker run --rm -it \
+  -v "$(pwd):/app" \
+  -p 6007:6006 \
+  dna-accessibility \
+  tensorboard --logdir=runs --host=0.0.0.0 --port=6006
+```
+
+Open [http://localhost:6007](http://localhost:6007) in your browser.
+
+**View all experiments:** Using `--logdir=runs` loads all experiment logs, allowing you to compare metrics across experiments in TensorBoard.
+
+**View one experiment:** Replace `runs` with the specific experiment directory:
+
+```bash
+docker run --rm -it \
+  -v "$(pwd):/app" \
+  -p 6007:6006 \
+  dna-accessibility \
+  tensorboard --logdir=runs/Experiment_1 --host=0.0.0.0 --port=6006
+```
+
+### Logged Metrics
+
+TensorBoard tracks the following metrics during training:
+
+- **Training Loss:** Training loss across epochs.
+- **Validation Loss:** Validation loss across epochs.
+- **Validation Accuracy:** Validation accuracy across epochs.
+- **Validation F1 Score:** Validation F1 score across epochs.
+
+Final evaluation metrics are also logged, including precision, recall, F1 score, specificity, and MCC.
+
+### Output Files
+
+Experiment results are saved in their respective directories under `runs/`.
+
+Static plots include:
+
+- `metrics.png` – Training and validation loss and accuracy.
+- `f1_score.png` – Validation F1 score across epochs.
+- `confusion_matrix.png` – Final test-set confusion matrix.
+
+TensorBoard stores per-epoch metric logs, while static PNG graphs show the completed training history.
+
+### 6. Evaluate a Checkpoint in Docker
 
 Run independent checkpoint evaluation using Python module syntax:
 
@@ -336,7 +412,7 @@ docker run --rm -it \
 
 The project directory is mounted into the container, so evaluation reports are saved to the local `runs/` directory. Docker uses CPU for evaluation in the standard macOS setup.
 
-### 6. Run Tests in Docker
+### 7. Run Tests in Docker
 
 Run the project's pytest test suite:
 
@@ -344,7 +420,7 @@ Run the project's pytest test suite:
 docker run --rm -v "$PWD:/app" dna-accessibility pytest
 ```
 
-### 7. Open an Interactive Container Shell
+### 8. Open an Interactive Container Shell
 
 To open a shell inside the container:
 
@@ -352,7 +428,7 @@ To open a shell inside the container:
 docker run --rm -it -v "$PWD:/app" dna-accessibility bash
 ```
 
-### 8. Stop and Remove Docker Resources
+### 9. Stop and Remove Docker Resources
 
 Containers started with `--rm` are automatically removed when they finish.
 
