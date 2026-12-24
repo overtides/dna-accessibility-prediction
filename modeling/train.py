@@ -6,7 +6,7 @@ import torch.nn as nn
 
 import json
 
-from sklearn.metrics import confusion_matrix, ConfusionMatrixDisplay, precision_score, recall_score, f1_score
+from sklearn.metrics import confusion_matrix, ConfusionMatrixDisplay, precision_score, recall_score, f1_score, matthews_corrcoef
 
 import matplotlib
 matplotlib.use("Agg")
@@ -234,6 +234,7 @@ class Train:
         precision = precision_score(all_labels, all_preds, zero_division=0)
         recall = recall_score(all_labels, all_preds, zero_division=0)
         f1 = f1_score(all_labels, all_preds, zero_division=0)
+        mcc = matthews_corrcoef(all_labels, all_preds)
         self.graph_f1(f1, exp_name=exp_name)
 
         evaluation_metrics = {
@@ -255,8 +256,9 @@ class Train:
         self.writer.add_scalar("Metric/Recall", recall, epoch)
         self.writer.add_scalar("Metrics/F1", f1, epoch)
         self.writer.add_scalar("F1/val", f1, epoch)
+        self.writer.add_scalar("Metrics/MCC", mcc, epoch)
 
-        return precision, recall, f1
+        return precision, recall, f1, mcc
 
         # Plot the confusion matrix using the best saved checkpoint.
     def plot_best_confusion_matrix(self, test_loader, exp_name="Experiment"):
