@@ -6,7 +6,7 @@ import torch.nn as nn
 
 import json
 
-from sklearn.metrics import confusion_matrix, ConfusionMatrixDisplay, precision_score, recall_score
+from sklearn.metrics import confusion_matrix, ConfusionMatrixDisplay, precision_score, recall_score, f1_score
 
 import matplotlib
 matplotlib.use("Agg")
@@ -35,6 +35,7 @@ class Train:
         self.train_accuracies = []
         self.val_losses = []
         self.val_accuracies = []
+        self.val_f1_scores = []
 
         # Reuse the experiment directory for all outputs.
         self.exp_name = exp_name
@@ -88,6 +89,24 @@ class Train:
 
         return epoch_loss, epoch_accuracy
 
+    def compute_f1(self, data_loader):
+        all_labels = []
+        all_preds = []
+
+        self.model.eval()
+
+        with torch.no_grad():
+            for seq, labels in data_loader:
+                seq = seq.float().to(self.device)
+                output = self.model(seq).squeeze(1)
+
+                preds = (output >= 0.5).int()
+
+                all_labels.extend(labels.int().tolist())
+                all_preds.extend(preds.cpu().tolist())
+
+        return f1_score(all_labels, all_preds, zero_division=0)
+
     # Trains an epoch and stores its metrics
     def train_epoch(self, epoch):
         loss, acc = self.compute_epoch(self.train_loader, train=True)
@@ -105,6 +124,8 @@ class Train:
             return None, None
         
         loss, acc = self.compute_epoch(self.val_loader, train=False)
+        f1 = self.compute_f1(self.val_loader)
+        self.val_f1_scores.append(f1)
 
         self.val_losses.append(loss)
         self.val_accuracies.append(acc)
@@ -156,6 +177,21 @@ class Train:
         plt.savefig(output_file)
         plt.close()
 
+    # Plot and save the final test F1 score.
+    def graph_f1(self, f1, exp_name="Experiment"):
+        plt.figure(figsize=(6, 5))
+
+        plt.bar(["Test F1"], [f1])
+        plt.ylim(0, 1)
+
+        plt.ylabel("F1 Score")
+        plt.title(f"{exp_name} - Test F1 Score")
+        plt.grid(axis="y")
+
+        output_file = self.exp_dir / "f1_score.png"
+        plt.savefig(output_file)
+        plt.close()
+
     # Compute and plot the confusion matrix.
     def plot_confusion_matrix(self, test_loader, exp_name="Experiment", epoch=0):
         all_labels = []
@@ -197,10 +233,13 @@ class Train:
 
         precision = precision_score(all_labels, all_preds, zero_division=0)
         recall = recall_score(all_labels, all_preds, zero_division=0)
+        f1 = f1_score(all_labels, all_preds, zero_division=0)
+        self.graph_f1(f1, exp_name=exp_name)
 
         evaluation_metrics = {
             "precision": precision,
             "recall": recall,
+            "f1": f1,
             "confusion_matrix": cm.tolist()
         }
 
@@ -209,13 +248,15 @@ class Train:
         with metrics_file.open("w") as f:
             json.dump(evaluation_metrics, f, indent=4)
 
-        print(f"Precision: {precision:.4f} || Recall: {recall:.4f}")
+        print(f"Precision: {precision:.4f} || Recall: {recall:.4f} || F1: {f1:.4f}")
 
         # Log TensorBoard scalars
         self.writer.add_scalar("Metrics/Precision", precision, epoch)
         self.writer.add_scalar("Metric/Recall", recall, epoch)
+        self.writer.add_scalar("Metrics/F1", f1, epoch)
+        self.writer.add_scalar("F1/val", f1, epoch)
 
-        return precision, recall
+        return precision, recall, f1
 
         # Plot the confusion matrix using the best saved checkpoint.
     def plot_best_confusion_matrix(self, test_loader, exp_name="Experiment"):
