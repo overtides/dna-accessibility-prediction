@@ -215,7 +215,7 @@ class Train:
                 all_preds.extend(preds.tolist())
 
         cm = confusion_matrix(all_labels, all_preds)
-
+        tn, fp, fn, tp = cm.ravel()
         disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=[0,1])
 
         fig, ax = plt.subplots()
@@ -234,6 +234,13 @@ class Train:
         precision = precision_score(all_labels, all_preds, zero_division=0)
         recall = recall_score(all_labels, all_preds, zero_division=0)
         f1 = f1_score(all_labels, all_preds, zero_division=0)
+
+
+        if tn + fp:
+            specificity = tn / (tn + fp)
+        else:
+            specificity = 0.0
+
         mcc = matthews_corrcoef(all_labels, all_preds)
         self.graph_f1(f1, exp_name=exp_name)
 
@@ -241,7 +248,8 @@ class Train:
             "precision": precision,
             "recall": recall,
             "f1": f1,
-            "confusion_matrix": cm.tolist()
+            "confusion_matrix": cm.tolist(),
+            "specificity": specificity,
         }
 
         metrics_file = self.exp_dir / "evaluation_metrics.json"
@@ -249,7 +257,7 @@ class Train:
         with metrics_file.open("w") as f:
             json.dump(evaluation_metrics, f, indent=4)
 
-        print(f"Precision: {precision:.4f} || Recall: {recall:.4f} || F1: {f1:.4f}")
+        print(f"Precision: {precision:.4f} || Recall: {recall:.4f} || F1: {f1:.4f} || Specificity: {specificity:.4f} || MCC: {mcc:.4f}")
 
         # Log TensorBoard scalars
         self.writer.add_scalar("Metrics/Precision", precision, epoch)
@@ -257,6 +265,7 @@ class Train:
         self.writer.add_scalar("Metrics/F1", f1, epoch)
         self.writer.add_scalar("F1/val", f1, epoch)
         self.writer.add_scalar("Metrics/MCC", mcc, epoch)
+        self.writer.add_scalar("Metrics/Specificity", specificity, epoch)
 
         return precision, recall, f1, mcc
 

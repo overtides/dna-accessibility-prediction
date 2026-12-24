@@ -9,7 +9,7 @@ import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader, Subset
 
-from sklearn.metrics import matthews_corrcoef
+from sklearn.metrics import matthews_corrcoef, f1_score
 
 from config import load_config
 from modeling.checkpoints import build_model_from_checkpoint, find_checkpoint, load_checkpoint
@@ -75,6 +75,12 @@ def evaluate_model(model, loader, device=None):
         raise ValueError("Cannot evaluate an empty DataLoader.")
 
     mcc = matthews_corrcoef([0] * tn + [0] * fp + [1] * fn + [1] * tp, [0] * tn + [1] * fp + [0] * fn + [1] * tp,)
+    f1 = f1_score(
+        [0] * tn + [0] * fp + [1] * fn + [1] * tp,
+        [0] * tn + [1] * fp + [0] * fn + [1] * tp,
+        zero_division=0,
+    )
+    specificity = tn / (tn + fp) if tn + fp else 0.0
 
     return {
         "samples": total_samples,
@@ -82,6 +88,8 @@ def evaluate_model(model, loader, device=None):
         "accuracy": (tp + tn) / total_samples,
         "precision": tp / (tp + fp) if tp + fp else 0.0,
         "recall": tp / (tp + fn) if tp + fn else 0.0,
+        "f1": f1,
+        "specificity": specificity,
         "mcc": mcc,
         "confusion_matrix": [[tn, fp], [fn, tp]],
     }
@@ -140,8 +148,8 @@ def evaluate_checkpoint(source, which="best", pos_file="runs/final_pos.fa", neg_
     print(
         f"{checkpoint_path} (epoch {checkpoint.get('epoch')}) on {split} split: "
         f"loss {results['loss']:.4f}, acc {results['accuracy']:.4f}, "
-        f"precision {results['precision']:.4f}, recall {results['recall']:.4f}, "
-        f"MCC {results['mcc']:.4f}")
+        f"precision {results['precision']:.4f}, recall {results['recall']:.4f}, F1-score: {results['f1']:.4f},"
+        f"specificity {results['specificity']:.4f}, MCC {results['mcc']:.4f}")
 
     return report
 

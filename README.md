@@ -200,7 +200,7 @@ python -m modeling.evaluate Experiment_1
 By default, the evaluator:
 - Loads `best.pth` from the specified experiment.
 - Evaluates on the held-out test split.
-- Reports loss, accuracy, precision, recall, F1-score, Matthews correlation coefficient (MCC), and a confusion matrix.
+- Reports loss, accuracy, precision, recall, specificity, and Matthews correlation coefficient (MCC), and a confusion matrix.
 - Saves a JSON report in the experiment directory.
 
 The default output is:
@@ -580,8 +580,8 @@ All automated tests are located in the `tests/` directory.
 | `test_checkpoints.py` | Tests checkpoint saving, loading, metadata, optimizer state, manifests, and best/last checkpoint behavior. |
 | `test_config.py` | Tests configuration defaults, validation, chromosome split settings, loading nested settings from JSON, and saving configuration and experiment run records. |
 | `test_device.py` | Tests automatic device selection across NVIDIA CUDA, Apple MPS, and CPU, including device-selection priority. |
-| `test_evaluate.py` | Tests independent checkpoint evaluation, evaluation metrics including MCC, chromosome-based split selection, and evaluation report output. |
-| `test_evaluation_metrics.py` | Tests training and validation loss, accuracy, precision, recall, F1-score, MCC, checkpoint saving, and metric plotting. |
+| `test_evaluate.py` | Tests independent checkpoint evaluation, evaluation metrics including specificity and MCC, chromosome-based split selection, and evaluation report output. |
+| `test_evaluation_metrics.py` | Tests training and validation loss, accuracy, precision, recall, specificity, F1-score, MCC, checkpoint saving, and metric plotting. |
 | `test_experiment_pipeline.py` | Tests standard and cross-tissue experiment workflows, including sequence processing, negative sample generation, and output paths. |
 | `test_frozen_backbone.py` | Tests pretrained checkpoint selection, random seed handling, chromosome-based dataset splitting, and the frozen-backbone training workflow. |
 | `test_genomic_preprocessing.py` | Tests genomic preprocessing, BED filtering, genome setup, sequence extraction, and negative sample generation. |
@@ -724,23 +724,19 @@ The project has completed its initial implementation, including genomic preproce
 - GitHub Actions workflows for automated testing across Linux and macOS.
 - Multi-architecture Docker image publishing for Linux AMD64 and ARM64.
 - Automated unit and integration tests covering the project's major modules and workflows.
-- **96% overall line coverage across 189 passing tests.**
+- **96% overall line coverage across 190 passing tests.**
 - Chromosome-based dataset splitting to prevent genomic data leakage between training, validation, and test datasets.
 - Validation of chromosome assignments to ensure no overlap between dataset splits.
 - Automated tests covering chromosome extraction, dataset assignment, and split-overlap detection.
 - Model checkpoint saving and loading, including best and last checkpoints.
 - Checkpoint metadata and manifest management.
 - Independent evaluation of saved model checkpoints.
-- JSON evaluation reports containing loss, accuracy, precision, recall, F1-score, MCC, and confusion matrices.
+- JSON evaluation reports containing loss, accuracy, precision, recall, specificity, F1-score, MCC, and confusion matrices.
 - Validation-based model checkpoint selection using validation accuracy.
 - Held-out test evaluation after training using the selected best checkpoint.
 - Chromosome-based validation splitting for the cross-tissue Experiment 5.
 - Updated standard, grid-search, and frozen-backbone workflows to keep test performance out of checkpoint selection.
-
-### Planned Improvements
-
-- Explore additional classification metrics and model configurations.
-- Continue validating Docker execution and compatibility across supported platforms.
+- Specificity calculation to measure the model's ability to correctly identify inaccessible genomic regions.
 
 ## Notes
 
