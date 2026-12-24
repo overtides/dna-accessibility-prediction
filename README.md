@@ -344,7 +344,7 @@ Run the project's pytest test suite:
 docker run --rm -v "$PWD:/app" dna-accessibility pytest
 ```
 
-### 6. Open an Interactive Container Shell
+### 7. Open an Interactive Container Shell
 
 To open a shell inside the container:
 
@@ -352,7 +352,7 @@ To open a shell inside the container:
 docker run --rm -it -v "$PWD:/app" dna-accessibility bash
 ```
 
-### 7. Stop and Remove Docker Resources
+### 8. Stop and Remove Docker Resources
 
 Containers started with `--rm` are automatically removed when they finish.
 
@@ -414,6 +414,8 @@ The project uses chromosome-based dataset splitting to reduce genomic data leaka
 | `test_chroms` | `["chr8", "chr9", "chr10"]` | Chromosomes reserved for testing. |
 
 Training data consists of sequences from all chromosomes not assigned to validation or testing.
+
+For Experiments 1–4, the validation and test datasets are separated from the training dataset using the configured chromosome assignments. Experiment 5 also uses a chromosome-based validation split from its training dataset, while its separate test dataset is reserved for final evaluation.
 
 Both chromosome lists must be nonempty and cannot contain overlapping chromosomes. The pipeline also verifies that no chromosomes overlap between the resulting training, validation, and test datasets.
 
@@ -730,10 +732,13 @@ The project has completed its initial implementation, including genomic preproce
 - Checkpoint metadata and manifest management.
 - Independent evaluation of saved model checkpoints.
 - JSON evaluation reports containing loss, accuracy, precision, recall, and confusion matrices.
+- Validation-based model checkpoint selection using validation accuracy.
+- Held-out test evaluation after training using the selected best checkpoint.
+- Chromosome-based validation splitting for the cross-tissue Experiment 5.
+- Updated standard, grid-search, and frozen-backbone workflows to keep test performance out of checkpoint selection.
 
 ### Planned Improvements
 
-- Evaluate final model performance using appropriately held-out test data.
 - Explore additional classification metrics and model configurations.
 - Continue validating Docker execution and compatibility across supported platforms.
 

@@ -230,8 +230,8 @@ class Train:
         )
     
     # Save the best-performing model checkpoint.
-    def save_best_model(self, test_acc, epoch, exp_name="Experiment", metrics=None):
-        checkpoint_metrics = {"test_acc": test_acc}
+    def save_best_model(self, val_acc, epoch, exp_name="Experiment", metrics=None):
+        checkpoint_metrics = {"val_acc": val_acc}
 
         if metrics is not None:
             checkpoint_metrics.update(metrics)
@@ -244,8 +244,8 @@ class Train:
 
         update_manifest(self.checkpoint_dir, "last", self.last_model, epoch + 1, metrics)
 
-        if test_acc > self.best_acc:
-            self.best_acc = test_acc
+        if val_acc > self.best_acc:
+            self.best_acc = val_acc
 
             self.best_model = save_checkpoint(
                 self.checkpoint_dir / BEST_NAME, self.model, epoch + 1,
@@ -253,4 +253,4 @@ class Train:
             )
             update_manifest(self.checkpoint_dir, "best", self.best_model, epoch + 1, metrics)
 
-            print(f"New best model saved: {self.best_model} (epoch {epoch + 1}, acc: {test_acc:.4f})")
+            print(f"New best model saved: {self.best_model} (epoch {epoch + 1}, val_acc: {val_acc:.4f})")

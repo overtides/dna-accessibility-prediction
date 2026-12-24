@@ -265,7 +265,7 @@ def test_main_runs_complete_pipeline(tmp_path, monkeypatch):
         else:
             records = [
                 SimpleNamespace(id="chr2:0-100", seq="G" * 100),
-                SimpleNamespace(id="chr8:0-100", seq="T" * 100),
+                SimpleNamespace(id="chr11:0-100", seq="T" * 100),
             ]
         return iter(records)
 
@@ -278,6 +278,7 @@ def test_main_runs_complete_pipeline(tmp_path, monkeypatch):
     class FakeDataset:
         def __init__(self, *args, **kwargs):
             self.labels = [1, 1, 0, 0]
+            self.indices = list(range(len(self.labels)))
 
         def __len__(self):
             return len(self.labels)
@@ -352,7 +353,7 @@ def test_main_runs_complete_pipeline(tmp_path, monkeypatch):
     assert main.pad_or_trim_fasta_biopython.call_count == 4
 
     # Chromosome splitting and DataLoader creation.
-    assert len(loader_calls) == 5
+    assert len(loader_calls) == 6
 
     # Both experiments complete one training epoch.
     assert len(trainers) == 2
@@ -367,7 +368,7 @@ def test_main_runs_complete_pipeline(tmp_path, monkeypatch):
 
     # Only the standard experiment has a validation loader.
     assert trainers[0].val_epoch.call_count == 1
-    assert trainers[1].val_epoch.call_count == 0
+    assert trainers[1].val_epoch.call_count == 1
 
     # Results are saved for both experiments.
     assert main.save_run_record.call_count == 2
