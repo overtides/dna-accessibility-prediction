@@ -314,16 +314,15 @@ def main(config_path=None):
             train_loss, train_acc = trainer.train_epoch(epoch)
             record = {"epoch": epoch + 1, "train_loss": train_loss, "train_acc": train_acc}
 
-            val_loss, val_acc, val_f1 = trainer.val_epoch(epoch)
-            record.update(val_loss=val_loss, val_acc=val_acc, val_f1=val_f1)
+            val_loss, val_acc = trainer.val_epoch(epoch)
+            record.update(val_loss=val_loss, val_acc=val_acc)
 
             print(
                 f"Epoch {epoch + 1}/{trainer.num_epochs} - "
                 f"Train loss: {train_loss:.4f}, "
                 f"Train acc: {train_acc:.4f} | "
                 f"Val loss: {val_loss:.4f}, "
-                f"Val acc: {val_acc:.4f}",
-                f"Val F1: {val_f1:.4f}")
+                f"Val acc: {val_acc:.4f}",)
             
             history.append(record)
 

@@ -121,7 +121,7 @@ class Train:
     # Evaluate model on validation data.
     def val_epoch(self, epoch):
         if self.val_loader is None:
-            return None, None, None
+            return None, None
         
         loss, acc = self.compute_epoch(self.val_loader, train=False)
         f1 = self.compute_f1(self.val_loader)
@@ -134,7 +134,7 @@ class Train:
         self.writer.add_scalar("Accuracy/val", acc, epoch)
         self.writer.add_scalar("F1/val", f1, epoch)
 
-        return loss, acc, f1
+        return loss, acc
 
     # Evaluate model on test data.
     def test_model(self, test_loader):
