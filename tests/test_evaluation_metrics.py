@@ -130,7 +130,7 @@ def test_test_model_returns_loss_and_accuracy(trainer):
 
 
 def test_plot_confusion_matrix_calculates_precision_and_recall(trainer):
-    precision, recall, f1 = trainer.plot_confusion_matrix(
+    precision, recall, f1, mcc = trainer.plot_confusion_matrix(
         trainer.train_loader,
         exp_name="TestExperiment"
     )
@@ -173,7 +173,7 @@ def test_confusion_matrix_returns_zero_precision_and_recall_when_no_positive_pre
         batch_size=2
     )
 
-    precision, recall, f1 = trainer.plot_confusion_matrix(
+    precision, recall, f1, mcc = trainer.plot_confusion_matrix(
         loader,
         exp_name="NoPositivePredictions"
     )
