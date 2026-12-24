@@ -322,7 +322,7 @@ def main(config_path=None):
                 f"Train loss: {train_loss:.4f}, "
                 f"Train acc: {train_acc:.4f} | "
                 f"Val loss: {val_loss:.4f}, "
-                f"Val acc: {val_acc:.4f}")
+                f"Val acc: {val_acc:.4f}",)
             
             history.append(record)
 
@@ -333,8 +333,10 @@ def main(config_path=None):
                     metrics[k] = v
 
             trainer.save_best_model(val_acc, epoch, exp_name=exp_name, metrics=metrics)
-
-            trainer.graph_metrics(exp_name=f"Experiment {i}")
+        
+        # Save final training and validation graphs after all epochs.
+        trainer.graph_metrics(exp_name=f"Experiment {i}")
+        trainer.graph_f1(exp_name=f"Experiment {i}")
 
         trainer.plot_best_confusion_matrix(test_loader, exp_name=f"Experiment {i}")
 

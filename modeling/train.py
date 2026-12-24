@@ -132,6 +132,8 @@ class Train:
 
         self.writer.add_scalar("Loss/val", loss, epoch)
         self.writer.add_scalar("Accuracy/val", acc, epoch)
+        self.writer.add_scalar("F1/val", f1, epoch)
+
         return loss, acc
 
     # Evaluate model on test data.
@@ -139,7 +141,7 @@ class Train:
         return self.compute_epoch(test_loader, train=False)
 
     # Plot and save training and validation metrics.
-    def graph_metrics(self, exp_name="Experiment"):
+    def graph_metrics(self, exp_name="Experiment", epoch=None):
         num_epochs = len(self.train_losses)
         epochs = range(1, num_epochs + 1)
 
@@ -171,22 +173,27 @@ class Train:
 
         plt.tight_layout()
 
-        # Save training and validation plots in the experiment directory.
         output_file = self.exp_dir / "metrics.png"
-
         plt.savefig(output_file)
         plt.close()
 
-    # Plot and save the final test F1 score.
-    def graph_f1(self, f1, exp_name="Experiment"):
-        plt.figure(figsize=(6, 5))
+    # Plot and save validation F1 score across epochs.
+    def graph_f1(self, exp_name="Experiment", epoch=None):
+        if not self.val_f1_scores:
+            return
 
-        plt.bar(["Test F1"], [f1])
+        epochs = range(1, len(self.val_f1_scores) + 1)
+
+        plt.figure(figsize=(8, 5))
+        plt.plot(epochs, self.val_f1_scores, label="Validation F1", marker="o")
+
         plt.ylim(0, 1)
-
+        plt.xticks(list(epochs))
+        plt.xlabel("Epoch")
         plt.ylabel("F1 Score")
-        plt.title(f"{exp_name} - Test F1 Score")
-        plt.grid(axis="y")
+        plt.title(f"{exp_name} - Validation F1 Score")
+        plt.legend()
+        plt.grid(True)
 
         output_file = self.exp_dir / "f1_score.png"
         plt.savefig(output_file)
@@ -215,7 +222,7 @@ class Train:
                 all_preds.extend(preds.tolist())
 
         cm = confusion_matrix(all_labels, all_preds)
-
+        tn, fp, fn, tp = cm.ravel()
         disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=[0,1])
 
         fig, ax = plt.subplots()
@@ -234,14 +241,20 @@ class Train:
         precision = precision_score(all_labels, all_preds, zero_division=0)
         recall = recall_score(all_labels, all_preds, zero_division=0)
         f1 = f1_score(all_labels, all_preds, zero_division=0)
-        mcc = matthews_corrcoef(all_labels, all_preds)
-        self.graph_f1(f1, exp_name=exp_name)
 
+
+        if tn + fp:
+            specificity = tn / (tn + fp)
+        else:
+            specificity = 0.0
+
+        mcc = matthews_corrcoef(all_labels, all_preds)
         evaluation_metrics = {
             "precision": precision,
             "recall": recall,
             "f1": f1,
-            "confusion_matrix": cm.tolist()
+            "confusion_matrix": cm.tolist(),
+            "specificity": specificity,
         }
 
         metrics_file = self.exp_dir / "evaluation_metrics.json"
@@ -249,14 +262,14 @@ class Train:
         with metrics_file.open("w") as f:
             json.dump(evaluation_metrics, f, indent=4)
 
-        print(f"Precision: {precision:.4f} || Recall: {recall:.4f} || F1: {f1:.4f}")
+        print(f"Precision: {precision:.4f} || Recall: {recall:.4f} || F1: {f1:.4f} || Specificity: {specificity:.4f} || MCC: {mcc:.4f}")
 
         # Log TensorBoard scalars
         self.writer.add_scalar("Metrics/Precision", precision, epoch)
         self.writer.add_scalar("Metric/Recall", recall, epoch)
         self.writer.add_scalar("Metrics/F1", f1, epoch)
-        self.writer.add_scalar("F1/val", f1, epoch)
         self.writer.add_scalar("Metrics/MCC", mcc, epoch)
+        self.writer.add_scalar("Metrics/Specificity", specificity, epoch)
 
         return precision, recall, f1, mcc
 

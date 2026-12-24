@@ -187,6 +187,7 @@ runs/
 
 Checkpoints store model weights, model configuration, epoch, experiment name, timestamp, and recorded metrics. Training checkpoints can also store optimizer state.
 
+Checkpoint selection: The best model checkpoint is selected based on validation accuracy during training. The test set is held out and used only for final model evaluation.
 ### Independent Checkpoint Evaluation
 
 The project supports evaluating saved checkpoints without rerunning training.
@@ -200,7 +201,7 @@ python -m modeling.evaluate Experiment_1
 By default, the evaluator:
 - Loads `best.pth` from the specified experiment.
 - Evaluates on the held-out test split.
-- Reports loss, accuracy, precision, recall, F1-score, Matthews correlation coefficient (MCC), and a confusion matrix.
+- Reports loss, accuracy, precision, recall, specificity, and Matthews correlation coefficient (MCC), and a confusion matrix.
 - Saves a JSON report in the experiment directory.
 
 The default output is:
@@ -226,6 +227,28 @@ python -m modeling.evaluate Experiment_1 --split all
 ```
 
 The evaluator also supports custom FASTA files, configuration files, batch sizes, and output paths. Use `--help` to see all available arguments.
+
+### Evaluation Metrics
+
+The model uses the following classification metrics to evaluate its ability to distinguish accessible and inaccessible genomic regions:
+
+| Metric | Description |
+|---|---|
+| Accuracy | Proportion of all predictions that are correct. |
+| Precision | Proportion of predicted accessible regions that are actually accessible. |
+| Recall | Proportion of actual accessible regions correctly identified. |
+| F1-score | Harmonic mean of precision and recall. |
+| Specificity | Proportion of actual inaccessible regions correctly identified. |
+| Matthews correlation coefficient (MCC) | Balanced measure of the correlation between predicted and actual labels. |
+| Confusion Matrix | Shows true negatives, false positives, false negatives, and true positives. |
+
+Specificity is calculated as:
+
+**Specificity** = `TN / (TN + FP)`
+
+where TN represents true negatives and FP represents false positives.
+
+These metrics are calculated during model evaluation. Validation F1-score is also tracked during training.
 
 ## Running with Docker
 
@@ -314,7 +337,60 @@ docker run --rm -v "$PWD:/app" dna-accessibility python grid_search.py
 
 The default Docker command runs `main.py`. To run another script, specify its command after the image name.
 
-### 5. Evaluate a Checkpoint in Docker
+
+### 5. Launch TensorBoard with Docker
+
+Training metrics are logged using TensorBoard to monitor model performance across epochs and compare experiments.
+
+
+From the project root directory, run:
+
+```bash
+docker run --rm -it \
+  -v "$(pwd):/app" \
+  -p 6007:6006 \
+  dna-accessibility \
+  tensorboard --logdir=runs --host=0.0.0.0 --port=6006
+```
+
+Open [http://localhost:6007](http://localhost:6007) in your browser.
+
+**View all experiments:** Using `--logdir=runs` loads all experiment logs, allowing you to compare metrics across experiments in TensorBoard.
+
+**View one experiment:** Replace `runs` with the specific experiment directory:
+
+```bash
+docker run --rm -it \
+  -v "$(pwd):/app" \
+  -p 6007:6006 \
+  dna-accessibility \
+  tensorboard --logdir=runs/Experiment_1 --host=0.0.0.0 --port=6006
+```
+
+### Logged Metrics
+
+TensorBoard tracks the following metrics during training:
+
+- **Training Loss:** Training loss across epochs.
+- **Validation Loss:** Validation loss across epochs.
+- **Validation Accuracy:** Validation accuracy across epochs.
+- **Validation F1 Score:** Validation F1 score across epochs.
+
+Final evaluation metrics are also logged, including precision, recall, F1 score, specificity, and MCC.
+
+### Output Files
+
+Experiment results are saved in their respective directories under `runs/`.
+
+Static plots include:
+
+- `metrics.png` – Training and validation loss and accuracy.
+- `f1_score.png` – Validation F1 score across epochs.
+- `confusion_matrix.png` – Final test-set confusion matrix.
+
+TensorBoard stores per-epoch metric logs, while static PNG graphs show the completed training history.
+
+### 6. Evaluate a Checkpoint in Docker
 
 Run independent checkpoint evaluation using Python module syntax:
 
@@ -336,7 +412,7 @@ docker run --rm -it \
 
 The project directory is mounted into the container, so evaluation reports are saved to the local `runs/` directory. Docker uses CPU for evaluation in the standard macOS setup.
 
-### 6. Run Tests in Docker
+### 7. Run Tests in Docker
 
 Run the project's pytest test suite:
 
@@ -344,7 +420,7 @@ Run the project's pytest test suite:
 docker run --rm -v "$PWD:/app" dna-accessibility pytest
 ```
 
-### 7. Open an Interactive Container Shell
+### 8. Open an Interactive Container Shell
 
 To open a shell inside the container:
 
@@ -352,7 +428,7 @@ To open a shell inside the container:
 docker run --rm -it -v "$PWD:/app" dna-accessibility bash
 ```
 
-### 8. Stop and Remove Docker Resources
+### 9. Stop and Remove Docker Resources
 
 Containers started with `--rm` are automatically removed when they finish.
 
@@ -580,8 +656,8 @@ All automated tests are located in the `tests/` directory.
 | `test_checkpoints.py` | Tests checkpoint saving, loading, metadata, optimizer state, manifests, and best/last checkpoint behavior. |
 | `test_config.py` | Tests configuration defaults, validation, chromosome split settings, loading nested settings from JSON, and saving configuration and experiment run records. |
 | `test_device.py` | Tests automatic device selection across NVIDIA CUDA, Apple MPS, and CPU, including device-selection priority. |
-| `test_evaluate.py` | Tests independent checkpoint evaluation, evaluation metrics including MCC, chromosome-based split selection, and evaluation report output. |
-| `test_evaluation_metrics.py` | Tests training and validation loss, accuracy, precision, recall, F1-score, MCC, checkpoint saving, and metric plotting. |
+| `test_evaluate.py` | Tests independent checkpoint evaluation, evaluation metrics including specificity and MCC, chromosome-based split selection, and evaluation report output. |
+| `test_evaluation_metrics.py` | Tests training and validation loss, accuracy, precision, recall, specificity, F1-score, MCC, checkpoint saving, and metric plotting. |
 | `test_experiment_pipeline.py` | Tests standard and cross-tissue experiment workflows, including sequence processing, negative sample generation, and output paths. |
 | `test_frozen_backbone.py` | Tests pretrained checkpoint selection, random seed handling, chromosome-based dataset splitting, and the frozen-backbone training workflow. |
 | `test_genomic_preprocessing.py` | Tests genomic preprocessing, BED filtering, genome setup, sequence extraction, and negative sample generation. |
@@ -724,23 +800,19 @@ The project has completed its initial implementation, including genomic preproce
 - GitHub Actions workflows for automated testing across Linux and macOS.
 - Multi-architecture Docker image publishing for Linux AMD64 and ARM64.
 - Automated unit and integration tests covering the project's major modules and workflows.
-- **96% overall line coverage across 189 passing tests.**
+- **96% overall line coverage across 190 passing tests.**
 - Chromosome-based dataset splitting to prevent genomic data leakage between training, validation, and test datasets.
 - Validation of chromosome assignments to ensure no overlap between dataset splits.
 - Automated tests covering chromosome extraction, dataset assignment, and split-overlap detection.
 - Model checkpoint saving and loading, including best and last checkpoints.
 - Checkpoint metadata and manifest management.
 - Independent evaluation of saved model checkpoints.
-- JSON evaluation reports containing loss, accuracy, precision, recall, F1-score, MCC, and confusion matrices.
+- JSON evaluation reports containing loss, accuracy, precision, recall, specificity, F1-score, MCC, and confusion matrices.
 - Validation-based model checkpoint selection using validation accuracy.
 - Held-out test evaluation after training using the selected best checkpoint.
 - Chromosome-based validation splitting for the cross-tissue Experiment 5.
 - Updated standard, grid-search, and frozen-backbone workflows to keep test performance out of checkpoint selection.
-
-### Planned Improvements
-
-- Explore additional classification metrics and model configurations.
-- Continue validating Docker execution and compatibility across supported platforms.
+- Specificity calculation to measure the model's ability to correctly identify inaccessible genomic regions.
 
 ## Notes
 

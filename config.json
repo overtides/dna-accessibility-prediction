@@ -28,31 +28,31 @@
       "kernel_size": 5,
       "learning_rate": 0.001,
       "batch_size": 64,
-      "epochs": 5
+      "epochs": 8
     },
     {
       "kernel_size": 11,
       "learning_rate": 0.001,
       "batch_size": 64,
-      "epochs": 5
+      "epochs": 8
     },
     {
       "kernel_size": 5,
       "learning_rate": 0.01,
       "batch_size": 64,
-      "epochs": 5
+      "epochs": 8
     },
     {
       "kernel_size": 5,
       "learning_rate": 0.001,
       "batch_size": 16,
-      "epochs": 5
+      "epochs": 8
     },
     {
       "kernel_size": 5,
       "learning_rate": 0.001,
       "batch_size": 64,
-      "epochs": 5
+      "epochs": 8
     }
   ],
   "frozen": {
