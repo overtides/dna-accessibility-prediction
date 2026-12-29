@@ -8,6 +8,380 @@ The pipeline processes genomic regions, generates negative samples, extracts DNA
 
 The project explores how convolutional neural networks can identify sequence patterns associated with DNA accessibility and evaluates model performance across multiple experiments, including cross-tissue generalization and frozen-backbone experiments.
 
+## System Architecture
+
+The project is organized as an end-to-end genomic machine-learning pipeline. The main workflow coordinates genomic preprocessing, sequence preparation, chromosome-based dataset splitting, 1D CNN training, checkpoint management, and evaluation. The cross-tissue experiment uses a separate training-tissue dataset and held-out test-tissue dataset.
+
+```mermaid
+flowchart TB
+    USER([User / CLI]) --> MAIN[main.py]
+    MAIN --> CFG[config.py<br/>Experiment configuration]
+
+    subgraph INPUT[Input data]
+        REF[hg38 reference genome]
+        BED[ENCODE BED files]
+    end
+
+    subgraph PRE[Genomic preprocessing]
+        GP[GenomicPreprocessor]
+        CLIP[Clip BED intervals<br/>and extract positive FASTA]
+        NEG[Generate negative genomic windows]
+        NEGFA[Extract negative FASTA]
+        SP[SequenceProcessor<br/>trim, filter, verify]
+        REF --> GP
+        BED --> GP
+        GP --> CLIP
+        GP --> NEG
+        NEG --> NEGFA
+        CLIP --> SP
+        NEGFA --> SP
+    end
+
+    subgraph DATA[Dataset preparation]
+        DS[SequenceDataset]
+        OH[One-hot encode A, C, G, T<br/>unknown bases as zero]
+        SPLIT[Chromosome-based splitting<br/>and dataset balancing]
+        LOAD[PyTorch DataLoaders]
+        SP --> DS
+        DS --> OH
+        OH --> SPLIT
+        SPLIT --> LOAD
+    end
+
+    subgraph TRAINING[Model training]
+        NET[Net<br/>1D CNN]
+        TR[Train<br/>training and validation epochs]
+        TEST[Held-out test evaluation]
+        LOAD --> TR
+        TR <--> NET
+        TR --> TEST
+        NET --> TEST
+    end
+
+    subgraph EXP[Experiment outputs]
+        CKPT[Checkpoint utilities]
+        BEST[best.pth]
+        LAST[last.pth]
+        MAN[manifest.json]
+        TB[TensorBoard logs and plots]
+        TR --> CKPT
+        CKPT --> BEST
+        CKPT --> LAST
+        CKPT --> MAN
+        TR --> TB
+    end
+
+    subgraph EVALUATION[Independent evaluation]
+        EVAL[modeling/evaluate.py]
+        MET[Loss and classification metrics]
+        REPORT[JSON report and confusion matrix]
+        BEST --> EVAL
+        LAST --> EVAL
+        EVAL --> MET
+        MET --> REPORT
+    end
+
+    CFG --> MAIN
+    MAIN --> GP
+    MAIN --> SP
+    MAIN --> DS
+    MAIN --> SPLIT
+    MAIN --> TR
+```
+
+### Experiment Workflows
+
+In addition to the standard and cross-tissue workflows, the repository provides separate entry points for grid-search and frozen-backbone experiments.
+
+```mermaid
+flowchart TB
+    USER([User / CLI])
+
+    USER --> MAIN[main.py]
+    USER --> GRID[grid_search.py]
+    USER --> FROZEN[frozen_backbone.py]
+
+    MAIN --> STANDARD[Standard experiments]
+    MAIN --> CROSS[Cross-tissue experiment]
+
+    GRID --> SEARCH[Grid-search experiments]
+
+    FROZEN --> PRETRAINED[Load pretrained checkpoint]
+    PRETRAINED --> BACKBONE[Frozen-backbone experiment]
+
+    STANDARD --> SHARED[Shared preprocessing, dataset, and model components]
+    CROSS --> SHARED
+    SEARCH --> SHARED
+    BACKBONE --> SHARED
+
+    SHARED --> OUTPUT[Experiment outputs and checkpoints]
+```
+
+### Architecture Components
+
+| Component | Responsibility |
+|---|---|
+| `main.py` and `config.py` | Load and validate experiment settings, then coordinate the standard and cross-tissue workflows. |
+| `GenomicPreprocessor` | Prepare the reference genome, clean BED intervals, generate negative genomic windows, and extract sequences. |
+| `SequenceProcessor` | Determine a target sequence length, trim/filter FASTA records, and verify processed sequences. |
+| `SequenceDataset` | Read positive and negative FASTA files, assign binary labels, and one-hot encode DNA sequences. |
+| `splits.py` | Assign sequences to training, validation, and test datasets by chromosome and check for overlap. |
+| `Net` and `Train` | Define the PyTorch 1D CNN and manage training, validation, metrics, and test evaluation. |
+| Checkpoint utilities | Save and load best/latest checkpoints and maintain checkpoint metadata. |
+| `modeling/evaluate.py` | Evaluate saved checkpoints independently of the training run and write evaluation reports. |
+
+## UML Diagrams
+
+### Sequence Diagram
+
+The sequence diagram shows the standard experiment flow: configuration and genomic preprocessing, sequence preparation, dataset splitting, model training, checkpoint saving, and final test evaluation. The independent checkpoint evaluation path is shown separately because it can be run without training again.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant Main as main.py
+    participant Config as config.py
+    participant GP as GenomicPreprocessor
+    participant Pipeline as ExperimentPipeline
+    participant SP as SequenceProcessor
+    participant DS as SequenceDataset
+    participant Split as splits.py
+    participant Net as Net (1D CNN)
+    participant Trainer as Train
+    participant CKPT as Checkpoint utilities
+    participant Eval as modeling/evaluate.py
+
+    User->>Main: Run pipeline
+    Main->>Config: Load and validate configuration
+    Config-->>Main: Experiment settings
+    Main->>GP: Initialize reference genome
+    GP->>GP: setup()
+    Main->>GP: Clip BED intervals and extract positive FASTA
+    GP-->>Main: Clipped BED and raw FASTA files
+
+    Main->>Pipeline: Initialize experiment pipeline
+    Pipeline->>SP: calculate_length(reference_fastas)
+    SP-->>Pipeline: Target sequence length X
+
+    loop Each standard BED experiment
+        Main->>Pipeline: run(bed_file, exp_id, raw_fasta)
+        Pipeline->>GP: clean_bed(bed_file)
+        GP-->>Pipeline: Clean BED intervals
+        Pipeline->>SP: trim_and_filter() and verify() positives
+        Pipeline->>GP: generate_sliding_windows()
+        GP-->>Pipeline: Negative BED windows
+        Pipeline->>GP: extract_sequences()
+        GP-->>Pipeline: Negative FASTA
+    end
+
+    Main->>Main: Combine final positive and negative FASTA files
+    Main->>DS: Create SequenceDataset
+    DS->>DS: Read FASTA and assign labels
+    DS->>DS: One-hot encode sequences
+    DS-->>Main: Encoded dataset
+
+    Main->>Split: split_by_chromosome(dataset, chromosomes, val, test)
+    Split-->>Main: Train, validation, and test datasets
+    Main->>Net: Initialize Net(seq_len, kernel_size)
+    Net-->>Main: CNN model
+    Main->>Trainer: Initialize Train with loaders and optimizer
+
+    loop Each training epoch
+        Main->>Trainer: train_epoch(epoch)
+        Trainer->>Net: Forward pass and optimization
+        Net-->>Trainer: Predictions
+        Trainer-->>Main: Training loss and accuracy
+        Main->>Trainer: val_epoch(epoch)
+        Trainer->>Net: Validation forward pass
+        Net-->>Trainer: Predictions
+        Trainer-->>Main: Validation loss and accuracy
+        Main->>Trainer: save_best_model(val_acc, epoch)
+        Trainer->>CKPT: Save latest checkpoint
+        opt Validation accuracy improves
+            Trainer->>CKPT: Save best checkpoint
+        end
+    end
+
+    Main->>Trainer: plot_best_confusion_matrix(test_loader)
+    Trainer->>CKPT: Load best checkpoint
+    CKPT-->>Trainer: Best model weights
+    Main->>Trainer: test_model(test_loader)
+    Trainer->>Net: Predict held-out test samples
+    Net-->>Trainer: Predictions
+    Trainer-->>Main: Test loss and accuracy
+    Main-->>User: Experiment outputs and metrics
+
+    opt Independent evaluation at a later time
+        User->>Eval: python -m modeling.evaluate Experiment_1
+        Eval->>CKPT: find_checkpoint() and load_checkpoint()
+        CKPT-->>Eval: Saved checkpoint
+        Eval->>DS: Load evaluation sequences
+        DS-->>Eval: Encoded evaluation dataset
+        Eval->>Net: build_model_from_checkpoint()
+        Net-->>Eval: Restored model
+        Eval->>Eval: evaluate_model()
+        Eval-->>User: Metrics, confusion matrix, and JSON report
+    end
+```
+
+### Class Diagram
+
+The class diagram shows the principal classes in the codebase. Checkpoint handling and device selection are represented as modules of utility functions rather than classes.
+
+```mermaid
+classDiagram
+    direction TB
+
+    class ExperimentPipeline {
+        +pre
+        +cfg
+        +seq
+        +X
+        +run(bed_file, exp_id, raw_fasta)
+        +cross_tissue_run(train_bed, train_fasta, test_fasta, exp_id)
+    }
+
+    class GenomicPreprocessor {
+        +genome
+        +genome_file
+        +setup()
+        +clean_bed(bed_file)
+        +generate_sliding_windows(clean_bed, X, max_negatives)
+        +extract_sequences(bed_file, output_fasta, genome_fasta)
+    }
+
+    class SequenceProcessor {
+        +calculate_length(fasta_files)
+        +trim_and_filter(input_fasta, output_fasta, X, max_sequences)
+        +verify(fasta_file, X)
+        +process_multiple_lengths(fasta_files)
+    }
+
+    class SequenceDataset {
+        +sequences
+        +labels
+        +encoded_sequences
+        +encoding_map
+        +__init__(pos_file, neg_file)
+        +__len__()
+        +__getitem__(idx)
+    }
+
+    class Net {
+        +seq_len
+        +kernel_size
+        +conv1
+        +conv2
+        +conv3
+        +fc1
+        +fc2
+        +forward(x)
+    }
+
+    class Train {
+        +model
+        +train_loader
+        +val_loader
+        +optimizer
+        +num_epochs
+        +device
+        +compute_epoch(data_loader, train)
+        +compute_f1(data_loader)
+        +train_epoch(epoch)
+        +val_epoch(epoch)
+        +test_model(test_loader)
+        +graph_metrics()
+        +graph_f1()
+        +plot_confusion_matrix(test_loader)
+        +plot_best_confusion_matrix(test_loader)
+        +save_best_model(val_acc, epoch)
+    }
+
+    class Config {
+        +seed
+        +num_workers
+        +beds
+        +cross_tissue_beds
+        +preprocessing
+        +split
+        +experiments
+        +frozen
+        +validate()
+    }
+
+    class PreprocessingConfig {
+        +reference_genome
+        +max_positives
+        +max_negatives
+        +balance_count
+        +final_pos_total
+        +final_neg_total
+    }
+
+    class SplitConfig {
+        +val_chroms
+        +test_chroms
+    }
+
+    class ModelConfig {
+        +kernel_size
+        +learning_rate
+        +batch_size
+        +epochs
+    }
+
+    class FrozenBackboneConfig {
+        +bed_file
+        +exp_name
+        +pretrained_exp_name
+        +kernel_size
+        +learning_rate
+        +batch_size
+        +epochs
+    }
+
+    class CheckpointUtilities {
+        <<module: modeling/checkpoints.py>>
+        +save_checkpoint()
+        +update_manifest()
+        +find_checkpoint()
+        +load_checkpoint()
+        +build_model_from_checkpoint()
+        +restore_training_state()
+    }
+
+    class EvaluationUtilities {
+        <<module: modeling/evaluate.py>>
+        +select_split()
+        +check_sequence_length()
+        +evaluate_model()
+        +evaluate_checkpoint()
+    }
+
+    class DeviceUtilities {
+        <<module: modeling/device.py>>
+        +get_device()
+    }
+
+    ExperimentPipeline --> GenomicPreprocessor : uses
+    ExperimentPipeline --> SequenceProcessor : uses
+    ExperimentPipeline ..> Config : configured by
+    SequenceDataset ..> Train : supplies DataLoaders
+    Train --> Net : trains and evaluates
+    Train ..> CheckpointUtilities : saves checkpoints
+    Train ..> DeviceUtilities : selects device
+    CheckpointUtilities ..> Net : saves/restores weights
+    EvaluationUtilities ..> CheckpointUtilities : loads checkpoints
+    EvaluationUtilities ..> SequenceDataset : evaluates sequences
+    EvaluationUtilities ..> Net : builds and evaluates model
+
+    Config *-- PreprocessingConfig
+    Config *-- SplitConfig
+    Config o-- ModelConfig
+    Config o-- FrozenBackboneConfig
+```
+
 ## Project Workflow
 
 The pipeline consists of the following steps:
