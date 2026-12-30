@@ -24,6 +24,7 @@ from modeling.device import get_device
 from preprocessing.genomic_preprocessor import GenomicPreprocessor
 from experiment_pipeline import ExperimentPipeline
 from modeling.custom_dataloader import SequenceDataset
+from modeling.checkpoints import load_checkpoint
 from modeling.model import Net
 from modeling.train import Train
 
@@ -88,32 +89,6 @@ def create_final_dataset(exp_count=4, pos_total=25000, neg_total=25000):
 
     print(f"Final positive sequences: {len(final_pos)}")
     print(f"Final negative sequences: {len(final_neg)}")
-
-def pad_or_trim_fasta_biopython(input_fasta, output_fasta, X):
-    input_fasta = resolve_path(input_fasta)
-    output_fasta = resolve_path(output_fasta)
-
-    if not input_fasta.is_file():
-        raise FileNotFoundError(f"FASTA file not found: {input_fasta}")
-
-    output_fasta.parent.mkdir(parents=True, exist_ok=True)
-
-    new_records = []
-
-    for record in SeqIO.parse(input_fasta, "fasta"):
-        seq = str(record.seq).upper()
-
-        if len(seq) < X:
-            seq += "N" * (X - len(seq))
-        else:
-            seq = seq[:X]
-
-        record.seq = Seq(seq)
-        new_records.append(record)
-
-    SeqIO.write(new_records, str(output_fasta), "fasta")
-
-    print(f"Padded/truncated {len(new_records)} sequences to length {X}: {output_fasta}")
 
 def balance_dataset(dataset, neg_count):
     # Track positive and negative labels
@@ -225,12 +200,14 @@ def main(config_path=None):
     preprocessor.extract_sequences(exp5_test_neg_bed, exp5_test_neg_fasta)
 
     # Step 7: pad or trim Exp5 sequences to length X.
-    pad_or_trim_fasta_biopython(blood_raw, "runs/exp5_pos.fa", X)
-    pad_or_trim_fasta_biopython(exp5_neg_fasta, "runs/exp5_neg.fa", X)
-    pad_or_trim_fasta_biopython(body_fluid_raw, "runs/exp5_test_pos.fa", X)
-    pad_or_trim_fasta_biopython(exp5_test_neg_fasta, "runs/exp5_test_neg.fa", X)  
+    seq_processor = pipeline.seq
 
-    print("Exp5 sequences padded/truncated to length X =", X)
+    seq_processor.trim_and_filter(blood_raw, resolve_path("runs/exp5_pos.fa"), X, max_sequences=pre_cfg.max_positives)
+    seq_processor.trim_and_filter(exp5_neg_fasta, resolve_path("runs/exp5_neg.fa"), X, max_sequences=pre_cfg.max_negatives)
+    seq_processor.trim_and_filter(body_fluid_raw, resolve_path("runs/exp5_test_pos.fa"), X, max_sequences=pre_cfg.max_positives)
+    seq_processor.trim_and_filter(exp5_test_neg_fasta, resolve_path("runs/exp5_test_neg.fa"), X, max_sequences=pre_cfg.max_negatives)
+
+    print("Exp5 sequences filtered/trimmed to length X =", X)
 
     for record in SeqIO.parse(str(resolve_path("runs/exp5_pos.fa")), "fasta"):
         assert len(record.seq) == X
@@ -303,7 +280,7 @@ def main(config_path=None):
         model = Net(seq_len=seq_len, kernel_size=exp.kernel_size).to(device)
         optimizer = torch.optim.Adam(model.parameters(), lr=exp.learning_rate)
 
-        trainer = Train(model=model, train_loader=train_loader, val_loader=val_loader, optimizer=optimizer, num_epochs=exp.epochs, device=device,exp_name=exp_name)
+        trainer = Train(model=model, train_loader=train_loader, val_loader=val_loader, optimizer=optimizer, num_epochs=exp.epochs, device=device,exp_name=exp_name, patience=exp.patience)
 
         test_input = torch.zeros(1, 4, seq_len).to(device)
         trainer.writer.add_graph(trainer.model, test_input)
@@ -333,10 +310,19 @@ def main(config_path=None):
                     metrics[k] = v
 
             trainer.save_best_model(val_acc, epoch, exp_name=exp_name, metrics=metrics)
+
+        # Early stopping based on validation loss
+            if trainer.early_stopping(val_loss):
+                print(f"Training stopped at epoch {epoch + 1}")
+                break
+
         
         # Save final training and validation graphs after all epochs.
         trainer.graph_metrics(exp_name=f"Experiment {i}")
         trainer.graph_f1(exp_name=f"Experiment {i}")
+
+        best_state = load_checkpoint(str(trainer.exp_dir / "checkpoints" / "best.pth"), device=device)["model_state_dict"]
+        trainer.model.load_state_dict(best_state)
 
         trainer.plot_best_confusion_matrix(test_loader, exp_name=f"Experiment {i}")
 

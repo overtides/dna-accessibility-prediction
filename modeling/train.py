@@ -20,7 +20,7 @@ from paths import RUNS_DIR, resolve_path
 
 
 class Train:
-    def __init__(self, model, train_loader, val_loader, optimizer, num_epochs, device=None, exp_name="Experiment"):
+    def __init__(self, model, train_loader, val_loader, optimizer, num_epochs, device=None, exp_name="Experiment", patience=5):
         if device is None:
             device = get_device()
 
@@ -51,6 +51,12 @@ class Train:
         self.best_model = None
         self.last_model = None
 
+        # Early stopping
+        self.patience = patience
+        self.epochs_without_improvement = 0
+        self.min_delta = 0.001
+        self.best_val_loss = float("inf")
+
     # Compute loss and accuracy for a single epoch
     def compute_epoch(self, data_loader, train=True):
         if train:
@@ -58,7 +64,7 @@ class Train:
         else:
             self.model.eval()
 
-        loss_fn = nn.BCELoss()
+        loss_fn = nn.BCEWithLogitsLoss()
 
         running_loss = 0.0
         correct = 0
@@ -80,8 +86,9 @@ class Train:
 
                 running_loss += loss.item() * seq.size(0)
 
-                predicted = (output >= 0.5).float()
-                correct += (predicted == labels).sum().item()
+                probabilities = torch.sigmoid(output)
+                predictions = (probabilities >= 0.5).float()
+                correct += (predictions == labels).sum().item()
                 total += labels.size(0)
 
         epoch_loss = running_loss / total
@@ -100,7 +107,7 @@ class Train:
                 seq = seq.float().to(self.device)
                 output = self.model(seq).squeeze(1)
 
-                preds = (output >= 0.5).int()
+                preds = (output >= 0).int()
 
                 all_labels.extend(labels.int().tolist())
                 all_preds.extend(preds.cpu().tolist())
@@ -214,9 +221,7 @@ class Train:
                 output = self.model(seq).squeeze(1)
 
                 # Converts probabilities to binary predictions
-                # If output >= 0.5, predict class 1
-                # If output  < 0.5, predict class 0
-                preds = (output >= 0.5).int()
+                preds = (output >= 0).int()
 
                 all_labels.extend(labels.int().tolist())
                 all_preds.extend(preds.tolist())
@@ -310,3 +315,25 @@ class Train:
             update_manifest(self.checkpoint_dir, "best", self.best_model, epoch + 1, metrics)
 
             print(f"New best model saved: {self.best_model} (epoch {epoch + 1}, val_acc: {val_acc:.4f})")
+
+    def early_stopping(self, val_loss):
+        if not hasattr(self, "best_val_loss"):
+            self.best_val_loss = float("inf")
+
+        if val_loss < self.best_val_loss - self.min_delta:
+            self.best_val_loss = val_loss
+            self.epochs_without_improvement = 0
+            return False
+
+        self.epochs_without_improvement += 1
+
+        print(
+            f"No validation loss improvement: "
+            f"{self.epochs_without_improvement}/{self.patience}"
+        )
+
+        if self.epochs_without_improvement >= self.patience:
+            print("Early stopping triggered!")
+            return True
+
+        return False

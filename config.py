@@ -30,6 +30,7 @@ class ModelConfig:
     learning_rate: float = 0.001
     batch_size: int = 64
     epochs: int = 5
+    patience: int = 5
 
 @dataclass
 class FrozenBackboneConfig:
@@ -86,9 +87,25 @@ class Config:
         if set(self.split.val_chroms) & set(self.split.test_chroms):
             raise ValueError("split.val_chroms and split.test_chroms must not overlap")
         
-        for exp in [*self.experiments, self.frozen]:
-            if exp.kernel_size < 1 or exp.batch_size < 1 or exp.epochs < 1 or exp.learning_rate <= 0:
+        # Validate standard experiments
+        for exp in self.experiments:
+            if (
+                exp.kernel_size < 1
+                or exp.batch_size < 1
+                or exp.epochs < 1
+                or exp.learning_rate <= 0
+                or exp.patience < 1
+            ):
                 raise ValueError(f"Invalid model settings: {exp}")
+
+        # Validate frozen backbone separately
+        if (
+            self.frozen.kernel_size < 1
+            or self.frozen.batch_size < 1
+            or self.frozen.epochs < 1
+            or self.frozen.learning_rate <= 0
+        ):
+            raise ValueError(f"Invalid model settings: {self.frozen}")
 
         if self.num_workers < 0:
             raise ValueError("num_workers must be >= 0")

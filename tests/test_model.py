@@ -64,14 +64,12 @@ def test_forward_pass_output_shape(model):
     assert outputs.shape == (batch_size, 1)
 
 
-def test_forward_pass_outputs_between_zero_and_one(model):
+def test_forward_pass_outputs_logits(model):
     inputs = torch.randn(8, 4, 100)
-
     outputs = model(inputs)
 
-    assert torch.all(outputs >= 0)
-    assert torch.all(outputs <= 1)
-
+    assert outputs.shape == (8, 1)
+    assert torch.isfinite(outputs).all()
 
 def test_forward_pass_with_single_sequence(model):
     inputs = torch.randn(1, 4, 100)
@@ -126,12 +124,6 @@ def test_model_rejects_wrong_number_of_input_channels(model):
         model(inputs)
 
 
-def test_model_rejects_input_with_wrong_sequence_length(model):
-    inputs = torch.randn(4, 4, 90)
-
-    with pytest.raises(RuntimeError):
-        model(inputs)
-
 
 def test_model_rejects_two_dimensional_input(model):
     inputs = torch.randn(4, 100)
@@ -140,6 +132,9 @@ def test_model_rejects_two_dimensional_input(model):
         model(inputs)
 
 
-def test_model_rejects_sequence_length_too_short():
-    with pytest.raises(RuntimeError):
-        Net(seq_len=10, kernel_size=5)
+def test_model_accepts_different_sequence_lengths(model):
+    for length in [90, 100, 389]:
+        inputs = torch.randn(4, 4, length)
+        outputs = model(inputs)
+
+        assert outputs.shape == (4, 1)

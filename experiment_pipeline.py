@@ -25,9 +25,12 @@ class ExperimentPipeline:
         self.seq.verify(pos_fasta, self.X)
 
         neg_bed = self.pre.generate_sliding_windows(clean_bed, self.X, max_negatives=self.cfg.max_negatives)
+        neg_raw = resolve_path(f"runs/exp{exp_id}_neg_raw.fa")
+        self.pre.extract_sequences(neg_bed, neg_raw)
+
         neg_fasta = resolve_path(f"runs/exp{exp_id}_neg.fa")
-        self.pre.extract_sequences(neg_bed, neg_fasta)
-        
+        self.seq.trim_and_filter(neg_raw, neg_fasta, self.X, max_sequences=self.cfg.max_negatives)
+
         print(f"Experiment {exp_id} complete.")        
         return self.X
 
@@ -40,9 +43,12 @@ class ExperimentPipeline:
         self.seq.verify(pos_fasta, self.X)
 
         neg_bed = self.pre.generate_sliding_windows(clean_bed, self.X, max_negatives=self.cfg.max_negatives)
-        neg_fasta = resolve_path(f"runs/exp{exp_id}_neg.fa")
-        self.pre.extract_sequences(neg_bed, neg_fasta)
+        neg_raw = resolve_path(f"runs/exp{exp_id}_neg_raw.fa")
+        self.pre.extract_sequences(neg_bed, neg_raw)
 
+        neg_fasta = resolve_path(f"runs/exp{exp_id}_neg.fa")
+        self.seq.trim_and_filter(neg_raw, neg_fasta, self.X, max_sequences=self.cfg.max_negatives)
+        
         test_pos = resolve_path(f"runs/exp{exp_id}_test_pos.fa")
         self.seq.trim_and_filter(test_fasta, test_pos, self.X, max_sequences=self.cfg.max_positives)
         self.seq.verify(test_pos, self.X)

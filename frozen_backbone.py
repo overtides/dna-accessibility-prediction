@@ -22,9 +22,10 @@ from modeling.custom_dataloader import SequenceDataset
 from modeling.checkpoints import load_checkpoint
 
 from preprocessing.genomic_preprocessor import GenomicPreprocessor
+from preprocessing.sequence_processor import SequenceProcessor
 
 from modeling.device import get_device
-from main import pad_or_trim_fasta_biopython, balance_dataset
+from main import balance_dataset
 from config import load_config, save_config, save_run_record
 from paths import RUNS_DIR, resolve_path
 
@@ -133,8 +134,10 @@ def main(config_path=None):
     SEQ_LEN = int(sum(lengths) / len(lengths))
     print(f"New organ sequence length X = {SEQ_LEN}")
 
+    seq_processor = SequenceProcessor()
+
     frozen_pos = resolve_path("runs/frozen_pos.fa")
-    pad_or_trim_fasta_biopython(raw_fasta, frozen_pos, SEQ_LEN)
+    seq_processor.trim_and_filter(raw_fasta, frozen_pos, SEQ_LEN, max_sequences=pre_cfg.max_positives)
 
     neg_bed = preprocessor.generate_sliding_windows(clipped_bed, SEQ_LEN, max_negatives=pre_cfg.max_negatives)
 
@@ -142,8 +145,8 @@ def main(config_path=None):
     preprocessor.extract_sequences(neg_bed, frozen_neg_raw)
 
     frozen_neg = resolve_path("runs/frozen_neg.fa")
-    pad_or_trim_fasta_biopython(frozen_neg_raw, frozen_neg, SEQ_LEN)
-
+    seq_processor.trim_and_filter(frozen_neg_raw, frozen_neg, SEQ_LEN, max_sequences=pre_cfg.max_negatives)
+    
     dataset = SequenceDataset(pos_file=frozen_pos, neg_file=frozen_neg)
 
     # Chromosome for every item in the unbalanced dataset (all positives, then all negatives)
@@ -252,8 +255,17 @@ def main(config_path=None):
               f"Train loss: {train_loss:.4f}, Train acc: {train_acc:.4f} | "
               f"Validation loss: {val_loss:.4f}, Validation acc: {val_acc:.4f}")
 
+        # Early stopping
+        if trainer.early_stopping(val_loss):
+            print(f"Early stopping at epoch {epoch + 1}")
+            break
+
+
     # Evaluate the selected best checkpoint on the held-out test set.
     trainer.plot_best_confusion_matrix(test_loader, exp_name=EXP_NAME)
+
+    best_state = load_checkpoint(find_best_model(EXP_NAME), device=device)["model_state_dict"]
+    trainer.model.load_state_dict(best_state)
 
     test_loss, test_acc = trainer.test_model(test_loader)
     print(f"Final test loss: {test_loss:.4f}, Final test acc: {test_acc:.4f}")

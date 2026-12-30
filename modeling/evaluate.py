@@ -48,7 +48,7 @@ def evaluate_model(model, loader, device=None):
     model.to(device)
     model.eval()
 
-    criterion = nn.BCELoss(reduction="sum")
+    criterion = nn.BCEWithLogitsLoss()
     total_loss = 0.0
     total_samples = 0
     tn = fp = fn = tp = 0

@@ -15,41 +15,42 @@ class Net(nn.Module):
         
         # First layer: extracts low-level sequence motifs
         self.conv1 = nn.Conv1d(in_channels=4, out_channels=16, kernel_size=kernel_size)
+        self.bn1 = nn.BatchNorm1d(16)
         self.pool1 = nn.MaxPool1d(kernel_size=2)
 
         # Second layer: combines low-level motifs into higher-order patterns
         self.conv2 = nn.Conv1d(in_channels=16, out_channels=32, kernel_size=kernel_size)
+        self.bn2 = nn.BatchNorm1d(32)
         self.pool2 = nn.MaxPool1d(kernel_size=2)
 
         # Third layer: performs final convolutional feature extraction
         self.conv3 = nn.Conv1d(in_channels=32, out_channels=64, kernel_size=3)
+        self.bn3 = nn.BatchNorm1d(64)
         self.pool3 = nn.MaxPool1d(kernel_size=2)
 
-        # Fourth layer: flattens the convolutional output and passes it through a dense layer
-        with torch.no_grad():
-            dummy = torch.zeros(1, 4, seq_len)
-            dummy = self.pool1(F.relu(self.conv1(dummy)))
-            dummy = self.pool2(F.relu(self.conv2(dummy)))
-            dummy = self.pool3(F.relu(self.conv3(dummy)))
-            
-            # flattened_size = out_channels of conv3 * final length
-            flattened_size = dummy.shape[1] * dummy.shape[2]
+        # Reduce sequence dimension instead of flattening
+        self.global_pool = nn.AdaptiveAvgPool1d(1)
 
-
-        # 250 neurons in first dense layer
-        self.fc1 = nn.Linear(flattened_size, 250)
-
-        # Fifth layer: serves as the output layer with a single neuron
-        self.fc2 = nn.Linear(250, 1)
+        # Classifier
+        self.dropout = nn.Dropout(0.3)
+        self.fc1 = nn.Linear(64, 32)
+        self.fc2 = nn.Linear(32, 1)
 
     def forward(self, x):
-        x = self.pool1(F.relu(self.conv1(x)))
-        x = self.pool2(F.relu(self.conv2(x)))
-        x = self.pool3(F.relu(self.conv3(x)))
+        x = self.pool1(F.relu(self.bn1(self.conv1(x))))
 
+        x = self.pool2(F.relu(self.bn2(self.conv2(x))))
+
+        x = self.pool3(F.relu(self.bn3(self.conv3(x))))
+
+        x = self.global_pool(x)
         x = torch.flatten(x, 1)
 
+        x = self.dropout(x)
+
         x = F.relu(self.fc1(x))
-        x = torch.sigmoid(self.fc2(x))
+        x = self.dropout(x)
+
+        x = self.fc2(x)
 
         return x

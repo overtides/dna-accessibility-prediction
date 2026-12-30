@@ -60,24 +60,34 @@ def test_run_calls_preprocessing_steps(tmp_path, monkeypatch):
     result = pipeline.run("input.bed", 1, "raw.fa")
 
     preprocessor.clean_bed.assert_called_once_with("input.bed")
-    sequence_processor.trim_and_filter.assert_called_once_with(
+    sequence_processor.trim_and_filter.assert_any_call(
         "raw.fa",
         tmp_path / "runs/exp1_pos.fa",
         100,
         max_sequences=50,
     )
+
+    sequence_processor.trim_and_filter.assert_any_call(
+        tmp_path / "runs/exp1_neg_raw.fa",
+        tmp_path / "runs/exp1_neg.fa",
+        100,
+        max_sequences=40,
+    )
+
     sequence_processor.verify.assert_called_once_with(
         tmp_path / "runs/exp1_pos.fa",
         100,
     )
+
     preprocessor.generate_sliding_windows.assert_called_once_with(
         tmp_path / "clean.bed",
         100,
         max_negatives=40,
     )
+
     preprocessor.extract_sequences.assert_called_once_with(
         tmp_path / "negative.bed",
-        tmp_path / "runs/exp1_neg.fa",
+        tmp_path / "runs/exp1_neg_raw.fa",
     )
 
     assert result == 100
@@ -90,17 +100,24 @@ def test_run_uses_experiment_id_in_output_paths(tmp_path, monkeypatch):
 
     pipeline.run("input.bed", 3, "raw.fa")
 
-    sequence_processor.trim_and_filter.assert_called_once_with(
+    sequence_processor.trim_and_filter.assert_any_call(
         "raw.fa",
         tmp_path / "runs/exp3_pos.fa",
         100,
         max_sequences=50,
     )
-    preprocessor.extract_sequences.assert_called_once_with(
-        tmp_path / "negative.bed",
+
+    sequence_processor.trim_and_filter.assert_any_call(
+        tmp_path / "runs/exp3_neg_raw.fa",
         tmp_path / "runs/exp3_neg.fa",
+        100,
+        max_sequences=40,
     )
 
+    preprocessor.extract_sequences.assert_called_once_with(
+        tmp_path / "negative.bed",
+        tmp_path / "runs/exp3_neg_raw.fa",
+    )
 
 def test_run_returns_sequence_length(tmp_path, monkeypatch):
     pipeline, _, _ = make_pipeline(
@@ -124,25 +141,31 @@ def test_cross_tissue_run_calls_preprocessing_steps(tmp_path, monkeypatch):
 
     preprocessor.clean_bed.assert_called_once_with("train.bed")
 
-    sequence_processor.trim_and_filter.assert_has_calls([
-        call(
-            "train.fa",
-            tmp_path / "runs/exp5_pos.fa",
-            100,
-            max_sequences=50,
-        ),
-        call(
-            "test.fa",
-            tmp_path / "runs/exp5_test_pos.fa",
-            100,
-            max_sequences=50,
-        ),
-    ])
+    sequence_processor.trim_and_filter.assert_any_call(
+        "train.fa",
+        tmp_path / "runs/exp5_pos.fa",
+        100,
+        max_sequences=50,
+    )
+    sequence_processor.trim_and_filter.assert_any_call(
+        "test.fa",
+        tmp_path / "runs/exp5_test_pos.fa",
+        100,
+        max_sequences=50,
+    )
+    sequence_processor.trim_and_filter.assert_any_call(
+        tmp_path / "runs/exp5_neg_raw.fa",
+        tmp_path / "runs/exp5_neg.fa",
+        100,
+        max_sequences=40,
+    )
 
-    sequence_processor.verify.assert_has_calls([
-        call(tmp_path / "runs/exp5_pos.fa", 100),
-        call(tmp_path / "runs/exp5_test_pos.fa", 100),
-    ])
+    sequence_processor.verify.assert_any_call(
+        tmp_path / "runs/exp5_pos.fa", 100
+    )
+    sequence_processor.verify.assert_any_call(
+        tmp_path / "runs/exp5_test_pos.fa", 100
+    )
 
     preprocessor.generate_sliding_windows.assert_called_once_with(
         tmp_path / "clean.bed",
@@ -152,18 +175,17 @@ def test_cross_tissue_run_calls_preprocessing_steps(tmp_path, monkeypatch):
 
     preprocessor.extract_sequences.assert_called_once_with(
         tmp_path / "negative.bed",
-        tmp_path / "runs/exp5_neg.fa",
+        tmp_path / "runs/exp5_neg_raw.fa",
     )
-
+    
     assert result == (
         tmp_path / "runs/exp5_pos.fa",
         tmp_path / "runs/exp5_neg.fa",
         tmp_path / "runs/exp5_test_pos.fa",
     )
 
-
 def test_cross_tissue_run_uses_experiment_id_in_paths(tmp_path, monkeypatch):
-    pipeline, preprocessor, _ = make_pipeline(tmp_path, monkeypatch)
+    pipeline, preprocessor, sequence_processor = make_pipeline(tmp_path, monkeypatch)
 
     result = pipeline.cross_tissue_run(
         "train.bed",
@@ -180,7 +202,14 @@ def test_cross_tissue_run_uses_experiment_id_in_paths(tmp_path, monkeypatch):
 
     preprocessor.extract_sequences.assert_called_once_with(
         tmp_path / "negative.bed",
+        tmp_path / "runs/exp2_neg_raw.fa",
+    )
+
+    sequence_processor.trim_and_filter.assert_any_call(
+        tmp_path / "runs/exp2_neg_raw.fa",
         tmp_path / "runs/exp2_neg.fa",
+        100,
+        max_sequences=40,
     )
 
 

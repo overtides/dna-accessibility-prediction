@@ -12,14 +12,12 @@ from modeling.train import Train
 
 
 class TinyModel(nn.Module):
-    """Simple model that produces predictable binary probabilities."""
-
     def __init__(self):
         super().__init__()
         self.weight = nn.Parameter(torch.tensor(5.0))
 
     def forward(self, x):
-        return torch.sigmoid(x * self.weight)
+        return x * self.weight
 
 
 @pytest.fixture
@@ -138,6 +136,7 @@ def test_plot_confusion_matrix_calculates_precision_and_recall(trainer):
     assert precision == pytest.approx(1.0)
     assert recall == pytest.approx(1.0)
     assert f1 == pytest.approx(1.0)
+    assert mcc == pytest.approx(1.0)
 
 
 def test_plot_confusion_matrix_saves_output(trainer, tmp_path):

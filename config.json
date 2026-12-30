@@ -28,31 +28,36 @@
       "kernel_size": 5,
       "learning_rate": 0.001,
       "batch_size": 64,
-      "epochs": 8
+      "epochs": 1,
+      "patience": 5
     },
     {
       "kernel_size": 11,
       "learning_rate": 0.001,
       "batch_size": 64,
-      "epochs": 8
+      "epochs": 1,
+      "patience": 5
     },
     {
       "kernel_size": 5,
-      "learning_rate": 0.01,
+      "learning_rate": 0.001,
       "batch_size": 64,
-      "epochs": 8
+      "epochs": 20,
+      "patience": 5
     },
     {
       "kernel_size": 5,
       "learning_rate": 0.001,
       "batch_size": 16,
-      "epochs": 8
+      "epochs": 1,
+      "patience": 5
     },
     {
       "kernel_size": 5,
       "learning_rate": 0.001,
       "batch_size": 64,
-      "epochs": 8
+      "epochs": 1,
+      "patience": 5
     }
   ],
   "frozen": {

@@ -156,6 +156,7 @@ def test_main_loads_config_and_starts_preprocessing(tmp_path, monkeypatch):
         ),
         preprocessing=SimpleNamespace(
             reference_genome="reference.fa",
+            max_positives=10,
             max_negatives=10,
             balance_count=10,
         ),
@@ -226,13 +227,6 @@ def test_main_loads_config_and_starts_preprocessing(tmp_path, monkeypatch):
         fake_parse,
     )
 
-    pad_mock = Mock()
-    monkeypatch.setattr(
-        frozen_backbone,
-        "pad_or_trim_fasta_biopython",
-        pad_mock,
-    )
-
     preprocessor.generate_sliding_windows.return_value = tmp_path / "negative.bed"
 
     class FakeDataset:
@@ -259,7 +253,6 @@ def test_main_loads_config_and_starts_preprocessing(tmp_path, monkeypatch):
         find_model_mock,
     )
 
-    # Use a real small model so optimizer and parameter operations work.
     model = frozen_backbone.Net(seq_len=100, kernel_size=5)
     model_mock = Mock(wraps=model)
     model_mock.to.return_value = model_mock
@@ -274,7 +267,11 @@ def test_main_loads_config_and_starts_preprocessing(tmp_path, monkeypatch):
     )
 
     load_checkpoint_mock = Mock(return_value={"model_state_dict": {}})
-    monkeypatch.setattr(frozen_backbone, "load_checkpoint", load_checkpoint_mock)
+    monkeypatch.setattr(
+        frozen_backbone,
+        "load_checkpoint",
+        load_checkpoint_mock,
+    )
 
     monkeypatch.setattr(
         frozen_backbone.nn.init,
@@ -306,6 +303,21 @@ def test_main_loads_config_and_starts_preprocessing(tmp_path, monkeypatch):
         save_record_mock,
     )
 
+    sequence_processor = Mock()
+
+    def fake_trim_and_filter(input_fasta, output_fasta, seq_len, max_sequences=None):
+        output_fasta = Path(output_fasta)
+        output_fasta.parent.mkdir(parents=True, exist_ok=True)
+        output_fasta.touch()
+
+    sequence_processor.trim_and_filter.side_effect = fake_trim_and_filter
+
+    monkeypatch.setattr(
+        frozen_backbone,
+        "SequenceProcessor",
+        Mock(return_value=sequence_processor),
+    )
+
     frozen_backbone.main("test_config.json")
 
     load_config_mock.assert_called_once_with("test_config.json")
@@ -313,13 +325,15 @@ def test_main_loads_config_and_starts_preprocessing(tmp_path, monkeypatch):
     save_config_mock.assert_called_once()
     preprocessor.setup.assert_called_once()
 
-    find_model_mock.assert_called_once_with("Experiment_1")
-    load_checkpoint_mock.assert_called_once_with("checkpoint.pth", device=torch.device("cpu"),)
-
-    # Positive and negative FASTA files are both padded/trimmed.
-    assert pad_mock.call_count == 2
-    assert pad_mock.call_args_list[0].args[2] == 100
-    assert pad_mock.call_args_list[1].args[2] == 100
+    find_model_mock.assert_any_call("Experiment_1")
+    find_model_mock.assert_any_call("FrozenBackbone")
+    assert find_model_mock.call_count == 2
+    assert load_checkpoint_mock.call_count == 2
+    load_checkpoint_mock.assert_any_call(
+        "checkpoint.pth",
+        device=torch.device("cpu"),
+    )
+    assert sequence_processor.trim_and_filter.call_count == 2
 
     preprocessor.generate_sliding_windows.assert_called_once()
     preprocessor.extract_sequences.assert_called_once()

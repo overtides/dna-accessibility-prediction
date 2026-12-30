@@ -116,27 +116,6 @@ def test_create_final_dataset_respects_maximum_counts(tmp_path, monkeypatch):
     assert len(list(SeqIO.parse(tmp_path / "final_neg.fa", "fasta"))) == 1
 
 
-def test_pad_or_trim_fasta_biopython_pads_and_trims(tmp_path):
-    input_file = tmp_path / "input.fa"
-    output_file = tmp_path / "output.fa"
-
-    write_fasta(input_file, ["ACG", "ACGTAC"])
-
-    main.pad_or_trim_fasta_biopython(input_file, output_file, X=4)
-
-    sequences = [str(record.seq) for record in SeqIO.parse(output_file, "fasta")]
-    assert sequences == ["ACGN", "ACGT"]
-
-
-def test_pad_or_trim_fasta_biopython_missing_input(tmp_path):
-    with pytest.raises(FileNotFoundError, match="FASTA file not found"):
-        main.pad_or_trim_fasta_biopython(
-            tmp_path / "missing.fa",
-            tmp_path / "output.fa",
-            X=4,
-        )
-
-
 def test_balance_dataset_limits_each_class():
     inputs = torch.arange(20, dtype=torch.float32).reshape(10, 2)
     labels = torch.tensor([1, 1, 1, 1, 1, 0, 0, 0, 0, 0])
@@ -214,6 +193,12 @@ def test_main_runs_complete_pipeline(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "save_run_record", Mock())
     monkeypatch.setattr(main, "create_final_dataset", Mock())
 
+    monkeypatch.setattr(
+        main,
+        "load_checkpoint",
+        Mock(return_value={"model_state_dict": {}}),
+    )
+
     preprocessor = Mock()
     preprocessor.generate_sliding_windows.side_effect = [
         tmp_path / "blood_neg.bed",
@@ -238,6 +223,8 @@ def test_main_runs_complete_pipeline(tmp_path, monkeypatch):
     class FakePipeline:
         def __init__(self, preprocessor, reference_fastas, pre_cfg):
             self.reference_fastas = reference_fastas
+            self.seq = Mock()
+            self.early_stopping = Mock()
 
         def run(self, bed_file, exp_id, raw_fasta):
             return 100
@@ -248,12 +235,6 @@ def test_main_runs_complete_pipeline(tmp_path, monkeypatch):
         main,
         "resolve_path",
         lambda path: tmp_path / Path(path),
-    )
-
-    monkeypatch.setattr(
-        main,
-        "pad_or_trim_fasta_biopython",
-        Mock(),
     )
 
     def fake_parse(fasta_file, *args, **kwargs):
@@ -312,6 +293,7 @@ def test_main_runs_complete_pipeline(tmp_path, monkeypatch):
         def __init__(self):
             super().__init__()
             self.linear = torch.nn.Linear(1, 1)
+            self.load_state_dict = Mock()
 
         def forward(self, x):
             return self.linear(x)
@@ -334,6 +316,8 @@ def test_main_runs_complete_pipeline(tmp_path, monkeypatch):
             self.graph_metrics = Mock()
             self.graph_f1 = Mock()
             self.plot_best_confusion_matrix = Mock()
+            self.early_stopping = Mock()
+            self.early_stopping.step = Mock(return_value=False)
             trainers.append(self)
 
     monkeypatch.setattr(main, "Train", FakeTrainer)
@@ -350,8 +334,7 @@ def test_main_runs_complete_pipeline(tmp_path, monkeypatch):
     assert preprocessor.generate_sliding_windows.call_count == 2
     assert preprocessor.extract_sequences.call_count == 2
 
-    # Exp5 FASTA files are padded or trimmed.
-    assert main.pad_or_trim_fasta_biopython.call_count == 4
+    # Exp5 FASTA files are processed by SequenceProcessor.
 
     # Chromosome splitting and DataLoader creation.
     assert len(loader_calls) == 6
