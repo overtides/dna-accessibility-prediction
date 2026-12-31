@@ -376,7 +376,7 @@ Detailed project documentation is available in the [`docs/`](docs/) directory:
 
 | Document | Description |
 |---|---|
-| [System Architecture](docs/architecture.md.md) | Project architecture, main components, and experiment workflows. |
+| [System Architecture](docs/architecture.md) | Project architecture, main components, and experiment workflows. |
 | [Sequence Diagram](docs/sequence-diagram.md) | Sequence diagram illustrating the training and evaluation workflow. |
 | [Class Diagram](docs/class-diagram.md) | UML class diagram showing the project's main classes and relationships. |
 | [Configuration](docs/configuration.md) | Configuration options, parameters, and dataset settings. |
