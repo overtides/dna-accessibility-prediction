@@ -1,0 +1,246 @@
+{
+  "experiment": 2,
+  "name": "Experiment_2",
+  "timestamp": "2026-12-31T15:08:37",
+  "git_commit": null,
+  "settings": {
+    "kernel_size": 3,
+    "learning_rate": 0.001,
+    "batch_size": 64,
+    "epochs": 20,
+    "patience": 5,
+    "seq_len": 389,
+    "cross_cell_type": false,
+    "final_test_loss": 0.32806574809650985,
+    "final_test_acc": 0.8504539789923447
+  },
+  "best_epoch": {
+    "epoch": 18,
+    "train_loss": 0.332745818429266,
+    "train_acc": 0.8545823982531692,
+    "val_loss": 0.31147571320568346,
+    "val_acc": 0.8608247422680413
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.4283620115389216,
+      "train_acc": 0.7985382422514709,
+      "val_loss": 0.36580149725267297,
+      "val_acc": 0.8285605192821688
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.3936896661044888,
+      "train_acc": 0.818250743009644,
+      "val_loss": 0.3723713242743661,
+      "val_acc": 0.8277968690339824
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.3831246668110118,
+      "train_acc": 0.824619397100746,
+      "val_loss": 0.35077706208070664,
+      "val_acc": 0.8373424971363116
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.37344709780403196,
+      "train_acc": 0.8309880511918482,
+      "val_loss": 0.34160344450015884,
+      "val_acc": 0.8445971744940817
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.368617403087502,
+      "train_acc": 0.8350518590404561,
+      "val_loss": 0.339830732268202,
+      "val_acc": 0.8468881252386407
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.3638391380870567,
+      "train_acc": 0.8363255898586766,
+      "val_loss": 0.38840299266674627,
+      "val_acc": 0.8203512791141657
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.3598054918119528,
+      "train_acc": 0.8399041669193911,
+      "val_loss": 0.36129513871082597,
+      "val_acc": 0.8308514700267278
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.356954203108873,
+      "train_acc": 0.8416024746770182,
+      "val_loss": 0.3290794834739245,
+      "val_acc": 0.8518518518518519
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.34974934311013445,
+      "train_acc": 0.8474555710559835,
+      "val_loss": 0.3286282635226692,
+      "val_acc": 0.8497518136693395
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.350238608880677,
+      "train_acc": 0.8451810517377327,
+      "val_loss": 0.3243110640761779,
+      "val_acc": 0.8526155021000382
+    },
+    {
+      "epoch": 11,
+      "train_loss": 0.3458406502578563,
+      "train_acc": 0.8448777824952993,
+      "val_loss": 0.34058453612038087,
+      "val_acc": 0.8407789232531501
+    },
+    {
+      "epoch": 12,
+      "train_loss": 0.34439815613110997,
+      "train_acc": 0.8456662825256263,
+      "val_loss": 0.3302688401088591,
+      "val_acc": 0.8503245513554792
+    },
+    {
+      "epoch": 13,
+      "train_loss": 0.3410087148032758,
+      "train_acc": 0.8501546673136411,
+      "val_loss": 0.32964956589717365,
+      "val_acc": 0.8518518518518519
+    },
+    {
+      "epoch": 14,
+      "train_loss": 0.3412873508744093,
+      "train_acc": 0.8501546673136411,
+      "val_loss": 0.32834182520912275,
+      "val_acc": 0.8537609774723177
+    },
+    {
+      "epoch": 15,
+      "train_loss": 0.3366951555376989,
+      "train_acc": 0.8521259173894583,
+      "val_loss": 0.3160738250985315,
+      "val_acc": 0.8575792287132493
+    },
+    {
+      "epoch": 16,
+      "train_loss": 0.3352538113626737,
+      "train_acc": 0.8544914174804391,
+      "val_loss": 0.37853816917444194,
+      "val_acc": 0.8205421916762123
+    },
+    {
+      "epoch": 17,
+      "train_loss": 0.3330309619668284,
+      "train_acc": 0.8531267058894887,
+      "val_loss": 0.3315600406445361,
+      "val_acc": 0.8480336006109201
+    },
+    {
+      "epoch": 18,
+      "train_loss": 0.332745818429266,
+      "train_acc": 0.8545823982531692,
+      "val_loss": 0.31147571320568346,
+      "val_acc": 0.8608247422680413
+    },
+    {
+      "epoch": 19,
+      "train_loss": 0.3310685864024218,
+      "train_acc": 0.8529447443440287,
+      "val_loss": 0.3230406322202504,
+      "val_acc": 0.8543337151584575
+    },
+    {
+      "epoch": 20,
+      "train_loss": 0.33042765270516183,
+      "train_acc": 0.855006975192576,
+      "val_loss": 0.31732885528721394,
+      "val_acc": 0.8591065292096219
+    }
+  ],
+  "config": {
+    "seed": 1,
+    "num_workers": 4,
+    "beds": [
+      "ENCFF742CTJ.bed",
+      "ENCFF351SNL.bed",
+      "ENCFF990FZY.bed",
+      "ENCFF678EOZ.bed"
+    ],
+    "cross_cell_type_beds": [
+      "ENCFF838MJD.bed",
+      "ENCFF478ZBE.bed"
+    ],
+    "preprocessing": {
+      "reference_genome": "reference/hg38.fa",
+      "max_positives": 6250,
+      "max_negatives": 6250,
+      "balance_count": 6250,
+      "final_pos_total": 25000,
+      "final_neg_total": 25000
+    },
+    "split": {
+      "val_chroms": [
+        "chr11",
+        "chr12",
+        "chr13"
+      ],
+      "test_chroms": [
+        "chr8",
+        "chr9",
+        "chr10"
+      ]
+    },
+    "experiments": [
+      {
+        "kernel_size": 5,
+        "learning_rate": 0.001,
+        "batch_size": 64,
+        "epochs": 1,
+        "patience": 5
+      },
+      {
+        "kernel_size": 3,
+        "learning_rate": 0.001,
+        "batch_size": 64,
+        "epochs": 20,
+        "patience": 5
+      },
+      {
+        "kernel_size": 5,
+        "learning_rate": 0.001,
+        "batch_size": 64,
+        "epochs": 1,
+        "patience": 5
+      },
+      {
+        "kernel_size": 5,
+        "learning_rate": 0.001,
+        "batch_size": 32,
+        "epochs": 1,
+        "patience": 5
+      },
+      {
+        "kernel_size": 5,
+        "learning_rate": 0.001,
+        "batch_size": 64,
+        "epochs": 1,
+        "patience": 5
+      }
+    ],
+    "frozen": {
+      "bed_file": "ENCFF791XKF.bed",
+      "exp_name": "FrozenBackbone",
+      "pretrained_exp_name": "Experiment_1",
+      "kernel_size": 5,
+      "learning_rate": 0.001,
+      "batch_size": 64,
+      "epochs": 5
+    }
+  }
+}

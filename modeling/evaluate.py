@@ -59,9 +59,10 @@ def evaluate_model(model, loader, device=None):
             labels = labels.to(device).float().view(-1)
 
             outputs = model(inputs).view(-1)
-            total_loss += criterion(outputs, labels).item()
+            total_loss += criterion(outputs, labels).item() * labels.size(0)
 
-            predictions = (outputs >= 0.5).long()
+            # Outputs are logits; 0 == probability 0.5
+            predictions = (outputs >= 0).long()
             labels = labels.long()
 
             tn += ((predictions == 0) & (labels == 0)).sum().item()

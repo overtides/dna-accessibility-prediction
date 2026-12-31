@@ -132,6 +132,88 @@ def set_seed(seed):
     if torch.backends.mps.is_available():
         torch.mps.manual_seed(seed)
 
+def plot_experiment_comparison():
+    import json
+    import math
+    import numpy as np
+    import matplotlib.pyplot as plt
+
+    experiments = []
+
+    for folder in sorted(RUNS_DIR.glob("Experiment_*")):
+        results_file = folder / "results.json"
+        evaluation_file = folder / "evaluation_metrics.json"
+
+        if not results_file.exists() or not evaluation_file.exists():
+            continue
+
+        with results_file.open() as f:
+            results = json.load(f)
+
+        with evaluation_file.open() as f:
+            evaluation = json.load(f)
+
+        settings = results.get("settings", {})
+
+        if settings.get("cross_cell_type", False):
+            continue
+
+        tn, fp, fn, tp = np.asarray(
+            evaluation["confusion_matrix"]
+        ).ravel()
+
+        denominator = math.sqrt(
+            (tp + fp) * (tp + fn) * (tn + fp) * (tn + fn)
+        )
+
+        mcc = (tp * tn - fp * fn) / denominator if denominator else 0.0
+
+        experiments.append({
+            "name": results.get("name", folder.name),
+            "metrics": {
+                "Accuracy": settings["final_test_acc"],
+                "Precision": evaluation["precision"],
+                "Recall": evaluation["recall"],
+                "F1-score": evaluation["f1"],
+                "Specificity": evaluation["specificity"],
+                "MCC": mcc,
+            }
+        })
+
+    if not experiments:
+        print("No experiment results found for comparison.")
+        return
+
+    metric_names = list(experiments[0]["metrics"].keys())
+    names = [e["name"] for e in experiments]
+
+    x = np.arange(len(names))
+    width = 0.8 / len(metric_names)
+
+    fig, ax = plt.subplots(figsize=(max(11, len(names) * 2.5), 6))
+
+    for i, metric in enumerate(metric_names):
+        scores = [e["metrics"][metric] for e in experiments]
+        offset = (i - (len(metric_names) - 1) / 2) * width
+
+        bars = ax.bar(x + offset, scores, width, label=metric)
+        ax.bar_label(bars, fmt="%.2f", fontsize=7, padding=2)
+
+    ax.set_xlabel("Experiment")
+    ax.set_ylabel("Test score")
+    ax.set_title("Test Performance Comparison Across Experiments")
+    ax.set_xticks(x)
+    ax.set_xticklabels(names)
+    ax.set_ylim(0, 1.12)
+    ax.legend(loc="upper left", ncol=3)
+    ax.grid(axis="y", alpha=0.3)
+
+    fig.tight_layout()
+    fig.savefig(RUNS_DIR / "experiment_comparison.png", dpi=300)
+    plt.close(fig)
+
+    print("Experiment comparison saved to runs/experiment_comparison.png")
+
 def main(config_path=None):
     cfg = load_config(config_path)
     device = get_device()
@@ -178,11 +260,11 @@ def main(config_path=None):
     # Step 4: create final dataset.
     create_final_dataset(exp_count=n_standard, pos_total=pre_cfg.final_pos_total, neg_total=pre_cfg.final_neg_total)
 
-    # Step 5: prepare cross-tissue experiment.
+    # Step 5: prepare cross-cell-type experiment.
     exp5_clipped = []
     exp5_fastas = []
 
-    for bed in cfg.cross_tissue_beds:
+    for bed in cfg.cross_cell_type_beds:
         clipped_bed, raw_fasta = clip_bed_and_extract(bed, preprocessor)
         exp5_clipped.append(clipped_bed)
         exp5_fastas.append(raw_fasta)
@@ -339,13 +421,17 @@ def main(config_path=None):
             extra={
                 **vars(exp),
                 "seq_len": seq_len,
-                "cross_tissue": i > n_standard,
+                "cross_cell_type": i > n_standard,
                 "final_test_loss": test_loss,
                 "final_test_acc": test_acc,
             },
         )
 
         trainer.writer.close()
+    
+        # Generate comparison after all experiments finish
+        plot_experiment_comparison()
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run the DNA accessibility prediction pipeline.")

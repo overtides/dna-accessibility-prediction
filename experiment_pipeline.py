@@ -1,5 +1,5 @@
 # experiment_pipeline.py
-# Coordinates the genomic preprocessing workflow for individual and cross-tissue DNA accessibility experiments.
+# Coordinates the genomic preprocessing workflow for individual and cross-cell-type DNA accessibility experiments.
 
 from preprocessing.sequence_processor import SequenceProcessor
 
@@ -34,8 +34,8 @@ class ExperimentPipeline:
         print(f"Experiment {exp_id} complete.")        
         return self.X
 
-    def cross_tissue_run(self, train_bed, train_fasta, test_fasta, exp_id):
-        print(f"\n--------- Cross-Tissue Experiment {exp_id} ---------")
+    def cross_cell_type_run(self, train_bed, train_fasta, test_fasta, exp_id):
+        print(f"\n--------- Cross-Cell-Type Experiment {exp_id} ---------")
 
         clean_bed = self.pre.clean_bed(train_bed)
         pos_fasta = resolve_path(f"runs/exp{exp_id}_pos.fa")

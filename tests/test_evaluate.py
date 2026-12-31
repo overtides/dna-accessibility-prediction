@@ -21,7 +21,7 @@ SEQ_LEN = 64
 class FixedModel(torch.nn.Module):
     # Predicts class 1 when the input is positive.
     def forward(self, x):
-        return torch.sigmoid(x * 10)
+        return x * 10
 
 
 def test_evaluate_model_reports_all_metrics():

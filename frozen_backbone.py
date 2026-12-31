@@ -67,9 +67,8 @@ def find_best_model(exp_name="Experiment_1"):
 
     print(f"Checkpoint used: {best}")
     return best
-
+    
 def main(config_path=None):
-    # Experiment configuration comes from the shared config (see config.py).
     cfg = load_config(config_path)
     fz = cfg.frozen
     
@@ -97,7 +96,6 @@ def main(config_path=None):
     RUNS_DIR.mkdir(parents=True, exist_ok=True)
     save_config(cfg, RUNS_DIR / f"{EXP_NAME}_config_used.json")
 
-    # Prepare chromosome sizes from the reference genome.
     preprocessor = GenomicPreprocessor(pre_cfg.reference_genome)
     preprocessor.setup()
     genome_file = preprocessor.genome_file
@@ -110,7 +108,6 @@ def main(config_path=None):
         subprocess.run(["awk", awk_script, str(genome_file), str(BED_FILE)], stdout=out, check=True)
     print(f"Clipped bed file saved: {clipped_bed}")
 
-    # Extract positive DNA sequences.
     raw_fasta = resolve_path(f"runs/{BED_FILE.stem}_raw.fa")
 
     subprocess.run(
@@ -149,7 +146,6 @@ def main(config_path=None):
     
     dataset = SequenceDataset(pos_file=frozen_pos, neg_file=frozen_neg)
 
-    # Chromosome for every item in the unbalanced dataset (all positives, then all negatives)
     all_chroms = get_chromosomes(frozen_pos) + get_chromosomes(frozen_neg)
 
     if len(all_chroms) != len(dataset):
@@ -158,13 +154,11 @@ def main(config_path=None):
     dataset = balance_dataset(dataset, pre_cfg.balance_count)
     print(f"Balanced dataset size: {len(dataset)}")
 
-    # balance_dataset returns a shuffled Subset, so look up each item's chromosome through its original index
     chroms = []
 
     for original_index in dataset.indices:
         chroms.append(all_chroms[original_index])
 
-    # Split by chromosome so similar neighboring sequences stay in the same split
     train_dataset, validation_dataset, test_dataset = split_by_chromosome(dataset, chroms, set(cfg.split.val_chroms), set(cfg.split.test_chroms))
 
     if len(validation_dataset) == 0:
@@ -176,14 +170,12 @@ def main(config_path=None):
     validation_length = len(validation_dataset)
     test_length = len(test_dataset)
 
-    # Create dataloaders
     train_loader = DataLoader(train_dataset, batch_size=BATCH_SIZE, shuffle=True, num_workers=cfg.num_workers, generator=generator)
     validation_loader = DataLoader(validation_dataset, batch_size=BATCH_SIZE, shuffle=False, num_workers=cfg.num_workers)
     test_loader = DataLoader(test_dataset, batch_size=BATCH_SIZE, shuffle=False, num_workers=cfg.num_workers)
 
     print(f"Train: {train_length}, Val: {validation_length}, Test: {test_length}")
     
-    # Load the pretrained convolutional weights.
     best_model = find_best_model(fz.pretrained_exp_name)
     model = Net(seq_len=SEQ_LEN, kernel_size=KERNEL_SIZE).to(device)
 
@@ -220,7 +212,6 @@ def main(config_path=None):
 
     print("FC layers successfully reinitialized and unfrozen")
 
-    # Confirm trainable parameters.
     for name, param in model.named_parameters():
         print(f"{name}: requires_grad={param.requires_grad}")
 
@@ -228,11 +219,9 @@ def main(config_path=None):
 
     trainer = Train(model=model, train_loader=train_loader, val_loader=validation_loader, optimizer=optimizer, num_epochs=EPOCHS, device=device, exp_name=EXP_NAME)
     
-    # Log the model graph.
     example_input = torch.zeros(1, 4, SEQ_LEN).to(device)
     trainer.writer.add_graph(trainer.model, example_input)
 
-    # Train and evaluate the frozen-backbone model.
     history = []
 
     for epoch in range(EPOCHS):
@@ -255,17 +244,19 @@ def main(config_path=None):
               f"Train loss: {train_loss:.4f}, Train acc: {train_acc:.4f} | "
               f"Validation loss: {val_loss:.4f}, Validation acc: {val_acc:.4f}")
 
-        # Early stopping
         if trainer.early_stopping(val_loss):
             print(f"Early stopping at epoch {epoch + 1}")
             break
 
+    trainer.graph_metrics(exp_name=EXP_NAME)
+    trainer.graph_f1(exp_name=EXP_NAME)
 
-    # Evaluate the selected best checkpoint on the held-out test set.
-    trainer.plot_best_confusion_matrix(test_loader, exp_name=EXP_NAME)
-
-    best_state = load_checkpoint(find_best_model(EXP_NAME), device=device)["model_state_dict"]
+    best_checkpoint = find_best_model(EXP_NAME)
+    best_state = load_checkpoint(best_checkpoint, device=device)["model_state_dict"]
     trainer.model.load_state_dict(best_state)
+
+    # Evaluate the selected checkpoint on the held-out test set.
+    trainer.plot_best_confusion_matrix(test_loader, exp_name=EXP_NAME)
 
     test_loss, test_acc = trainer.test_model(test_loader)
     print(f"Final test loss: {test_loss:.4f}, Final test acc: {test_acc:.4f}")

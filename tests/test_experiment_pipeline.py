@@ -1,5 +1,5 @@
 # test_experiment_pipeline.py
-# Tests for standard and cross-tissue experiment pipeline workflows.
+# Tests for standard and cross-cell-type experiment pipeline workflows.
 
 from pathlib import Path
 from unittest.mock import Mock, call
@@ -127,12 +127,12 @@ def test_run_returns_sequence_length(tmp_path, monkeypatch):
     assert pipeline.run("input.bed", 1, "raw.fa") == 250
 
 
-def test_cross_tissue_run_calls_preprocessing_steps(tmp_path, monkeypatch):
+def test_cross_cell_type_run_calls_preprocessing_steps(tmp_path, monkeypatch):
     pipeline, preprocessor, sequence_processor = make_pipeline(
         tmp_path, monkeypatch
     )
 
-    result = pipeline.cross_tissue_run(
+    result = pipeline.cross_cell_type_run(
         "train.bed",
         "train.fa",
         "test.fa",
@@ -184,10 +184,10 @@ def test_cross_tissue_run_calls_preprocessing_steps(tmp_path, monkeypatch):
         tmp_path / "runs/exp5_test_pos.fa",
     )
 
-def test_cross_tissue_run_uses_experiment_id_in_paths(tmp_path, monkeypatch):
+def test_cross_cell_type_run_uses_experiment_id_in_paths(tmp_path, monkeypatch):
     pipeline, preprocessor, sequence_processor = make_pipeline(tmp_path, monkeypatch)
 
-    result = pipeline.cross_tissue_run(
+    result = pipeline.cross_cell_type_run(
         "train.bed",
         "train.fa",
         "test.fa",
@@ -228,14 +228,14 @@ def test_run_propagates_preprocessing_errors(tmp_path, monkeypatch):
     sequence_processor.trim_and_filter.assert_not_called()
 
 
-def test_cross_tissue_run_propagates_sequence_errors(tmp_path, monkeypatch):
+def test_cross_cell_type_run_propagates_sequence_errors(tmp_path, monkeypatch):
     pipeline, _, sequence_processor = make_pipeline(
         tmp_path, monkeypatch
     )
     sequence_processor.verify.side_effect = ValueError("Invalid FASTA")
 
     try:
-        pipeline.cross_tissue_run(
+        pipeline.cross_cell_type_run(
             "train.bed",
             "train.fa",
             "test.fa",
