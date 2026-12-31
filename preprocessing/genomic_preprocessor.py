@@ -49,12 +49,12 @@ class GenomicPreprocessor:
         clean_bed = bed_file.with_name(f"{bed_file.stem}_clean.bed")
         regex = "^(" + "|".join(self.VALID_CHR) + ")"
 
-        cmd = {
+        cmd = (
             f"awk '$3>$2' '{bed_file}' | "
             f"awk -v pattern='{regex}' '$1 ~ pattern' | "
             "bedtools sort -i - | "
             f"bedtools merge -i - > '{clean_bed}'"
-        }
+        )
 
         subprocess.run(cmd, shell=True, check=True, executable="/bin/bash")
 

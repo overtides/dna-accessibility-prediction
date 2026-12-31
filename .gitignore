@@ -44,6 +44,7 @@ checkpoints/
 
 # Generated plots
 *.png
+!docs/assets/**/*.png
 
 # Testing
 .coverage

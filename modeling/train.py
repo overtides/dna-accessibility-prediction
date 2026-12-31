@@ -226,7 +226,7 @@ class Train:
                 all_labels.extend(labels.int().tolist())
                 all_preds.extend(preds.tolist())
 
-        cm = confusion_matrix(all_labels, all_preds)
+        cm = confusion_matrix(all_labels, all_preds, labels=[0, 1])
         tn, fp, fn, tp = cm.ravel()
         disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=[0,1])
 
