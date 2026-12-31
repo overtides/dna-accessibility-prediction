@@ -376,10 +376,10 @@ Detailed project documentation is available in the [`docs/`](docs/) directory:
 
 | Document | Description |
 |---|---|
-| [System Architecture](docs/system-architecture.md) | Project architecture, main components, and experiment workflows. |
+| [System Architecture](docs/architecture.md.md) | Project architecture, main components, and experiment workflows. |
 | [Sequence Diagram](docs/sequence-diagram.md) | Sequence diagram illustrating the training and evaluation workflow. |
 | [Class Diagram](docs/class-diagram.md) | UML class diagram showing the project's main classes and relationships. |
 | [Configuration](docs/configuration.md) | Configuration options, parameters, and dataset settings. |
 | [Docker Guide](docs/docker.md) | Instructions for building and running the project with Docker. |
 | [Experiments and Results](docs/experiments.md) | Experiment configurations, performance metrics, training plots, and confusion matrices. |
-| [Grid Search](docs/experiments/grid_search.md) | Hyperparameter search configurations, results, and performance analysis. |
+| [Grid Search](docs/grid_search.md)| Hyperparameter search configurations, results, and performance analysis. |
