@@ -322,6 +322,20 @@ dna-accessibility-prediction/
 │   │       ├── batch_32/
 │   │       ├── batch_128/
 │   │       ├── exp5/
+│   │       ├── frozen_backbone/
+│   │       ├── grid_search/
+│   │       │   ├── lr_0.001_bs_32_ks_3/
+│   │       │   ├── lr_0.001_bs_32_ks_5/
+│   │       │   ├── lr_0.001_bs_32_ks_7/
+│   │       │   ├── lr_0.001_bs_64_ks_3/
+│   │       │   ├── lr_0.001_bs_64_ks_5/
+│   │       │   ├── lr_0.001_bs_64_ks_7/
+│   │       │   ├── lr_0.003_bs_32_ks_3/
+│   │       │   ├── lr_0.003_bs_32_ks_5/
+│   │       │   ├── lr_0.003_bs_32_ks_7/
+│   │       │   ├── lr_0.003_bs_64_ks_3/
+│   │       │   ├── lr_0.003_bs_64_ks_5/
+│   │       │   └── lr_0.003_bs_64_ks_7/
 │   │       └── kernel_3/
 │   │       └── kernel_7/
 │   │       └── lr_001/
