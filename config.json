@@ -7,7 +7,7 @@
     "ENCFF990FZY.bed",
     "ENCFF678EOZ.bed"
   ],
-  "cross_tissue_beds": [
+  "cross_cell_type_beds": [
     "ENCFF838MJD.bed",
     "ENCFF478ZBE.bed"
   ],
@@ -28,18 +28,11 @@
       "kernel_size": 5,
       "learning_rate": 0.001,
       "batch_size": 64,
-      "epochs": 1,
+      "epochs": 20,
       "patience": 5
     },
     {
-      "kernel_size": 11,
-      "learning_rate": 0.001,
-      "batch_size": 64,
-      "epochs": 1,
-      "patience": 5
-    },
-    {
-      "kernel_size": 5,
+      "kernel_size": 3,
       "learning_rate": 0.001,
       "batch_size": 64,
       "epochs": 20,
@@ -47,16 +40,23 @@
     },
     {
       "kernel_size": 5,
+      "learning_rate": 0.003,
+      "batch_size": 64,
+      "epochs": 20,
+      "patience": 5
+    },
+    {
+      "kernel_size": 5,
       "learning_rate": 0.001,
-      "batch_size": 16,
-      "epochs": 1,
+      "batch_size": 128,
+      "epochs": 20,
       "patience": 5
     },
     {
       "kernel_size": 5,
       "learning_rate": 0.001,
       "batch_size": 64,
-      "epochs": 1,
+      "epochs": 20,
       "patience": 5
     }
   ],
@@ -67,6 +67,6 @@
     "kernel_size": 5,
     "learning_rate": 0.001,
     "batch_size": 64,
-    "epochs": 5
+    "epochs": 20
   }
 }

@@ -1,0 +1,172 @@
+{
+  "experiment": 12,
+  "name": "grid_search/lr_0.003_bs_64_ks_7",
+  "timestamp": "2026-12-31T21:29:06",
+  "git_commit": null,
+  "settings": {
+    "learning_rate": 0.003,
+    "batch_size": 64,
+    "kernel_size": 7,
+    "seq_len": 389,
+    "grid_search": true
+  },
+  "best_epoch": {
+    "epoch": 10,
+    "train_loss": 0.30775509141202534,
+    "train_acc": 0.8645902832534724,
+    "val_loss": 0.31433605155493294,
+    "val_acc": 0.8615883925162275
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.4024889599729598,
+      "train_acc": 0.8155213198277431,
+      "val_loss": 0.3581516460841646,
+      "val_acc": 0.8382970599465445
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.37177847891588645,
+      "train_acc": 0.8355067629041063,
+      "val_loss": 0.35236283714601035,
+      "val_acc": 0.845360824742268
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.35731839477860444,
+      "train_acc": 0.8412385515860982,
+      "val_loss": 0.3288585964665699,
+      "val_acc": 0.8514700267277587
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.34684683791124893,
+      "train_acc": 0.8456056286771395,
+      "val_loss": 0.34279449539541423,
+      "val_acc": 0.8415425735013364
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.34061073756184695,
+      "train_acc": 0.8517619942985383,
+      "val_loss": 0.31503055614795156,
+      "val_acc": 0.860442917143948
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.3317426592563494,
+      "train_acc": 0.8537938982228422,
+      "val_loss": 0.37026992007811227,
+      "val_acc": 0.8484154257350134
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.3249501964983313,
+      "train_acc": 0.85694789834415,
+      "val_loss": 0.31661458716860436,
+      "val_acc": 0.8560519282168767
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.3191041059698497,
+      "train_acc": 0.8585855522532905,
+      "val_loss": 0.3172078789099795,
+      "val_acc": 0.855479190530737
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.31733159425983565,
+      "train_acc": 0.8628313216473585,
+      "val_loss": 0.6866210352241106,
+      "val_acc": 0.654639175257732
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.30775509141202534,
+      "train_acc": 0.8645902832534724,
+      "val_loss": 0.31433605155493294,
+      "val_acc": 0.8615883925162275
+    }
+  ],
+  "config": {
+    "seed": 1,
+    "num_workers": 4,
+    "beds": [
+      "ENCFF742CTJ.bed",
+      "ENCFF351SNL.bed",
+      "ENCFF990FZY.bed",
+      "ENCFF678EOZ.bed"
+    ],
+    "cross_cell_type_beds": [
+      "ENCFF838MJD.bed",
+      "ENCFF478ZBE.bed"
+    ],
+    "preprocessing": {
+      "reference_genome": "reference/hg38.fa",
+      "max_positives": 6250,
+      "max_negatives": 6250,
+      "balance_count": 6250,
+      "final_pos_total": 25000,
+      "final_neg_total": 25000
+    },
+    "split": {
+      "val_chroms": [
+        "chr11",
+        "chr12",
+        "chr13"
+      ],
+      "test_chroms": [
+        "chr8",
+        "chr9",
+        "chr10"
+      ]
+    },
+    "experiments": [
+      {
+        "kernel_size": 5,
+        "learning_rate": 0.001,
+        "batch_size": 64,
+        "epochs": 20,
+        "patience": 5
+      },
+      {
+        "kernel_size": 3,
+        "learning_rate": 0.001,
+        "batch_size": 64,
+        "epochs": 20,
+        "patience": 5
+      },
+      {
+        "kernel_size": 5,
+        "learning_rate": 0.003,
+        "batch_size": 64,
+        "epochs": 20,
+        "patience": 5
+      },
+      {
+        "kernel_size": 5,
+        "learning_rate": 0.001,
+        "batch_size": 128,
+        "epochs": 20,
+        "patience": 5
+      },
+      {
+        "kernel_size": 5,
+        "learning_rate": 0.001,
+        "batch_size": 64,
+        "epochs": 20,
+        "patience": 5
+      }
+    ],
+    "frozen": {
+      "bed_file": "ENCFF791XKF.bed",
+      "exp_name": "FrozenBackbone",
+      "pretrained_exp_name": "Experiment_1",
+      "kernel_size": 5,
+      "learning_rate": 0.001,
+      "batch_size": 64,
+      "epochs": 20
+    }
+  }
+}

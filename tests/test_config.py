@@ -30,7 +30,7 @@ def test_default_config_values():
     assert cfg.seed is None
     assert cfg.num_workers == 4
     assert len(cfg.beds) == 4
-    assert len(cfg.cross_tissue_beds) == 2
+    assert len(cfg.cross_cell_type_beds) == 2
     assert len(cfg.experiments) == 5
     assert cfg.preprocessing == PreprocessingConfig()
     assert cfg.split == SplitConfig()

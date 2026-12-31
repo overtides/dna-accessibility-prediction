@@ -178,7 +178,7 @@ def test_main_starts_preprocessing(tmp_path, monkeypatch):
 def test_main_runs_complete_pipeline(tmp_path, monkeypatch):
     cfg = Config()
     cfg.beds = ["standard.bed"]
-    cfg.cross_tissue_beds = ["blood.bed", "body_fluid.bed"]
+    cfg.cross_cell_type_beds = ["blood.bed", "body_fluid.bed"]
     cfg.experiments = cfg.experiments[:2]
     cfg.num_workers = 0
 
@@ -328,7 +328,7 @@ def test_main_runs_complete_pipeline(tmp_path, monkeypatch):
     main.save_config.assert_called_once()
     preprocessor.setup.assert_called_once()
 
-    # Standard and cross-tissue preprocessing.
+    # Standard and cross-cell-type preprocessing.
     assert len(models) == 2
     assert main.create_final_dataset.call_count == 1
     assert preprocessor.generate_sliding_windows.call_count == 2

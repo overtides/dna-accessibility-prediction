@@ -155,7 +155,7 @@ def plot_experiment_comparison():
 
         settings = results.get("settings", {})
 
-        if settings.get("cross_tissue", False):
+        if settings.get("cross_cell_type", False):
             continue
 
         tn, fp, fn, tp = np.asarray(
@@ -260,11 +260,11 @@ def main(config_path=None):
     # Step 4: create final dataset.
     create_final_dataset(exp_count=n_standard, pos_total=pre_cfg.final_pos_total, neg_total=pre_cfg.final_neg_total)
 
-    # Step 5: prepare cross-tissue experiment.
+    # Step 5: prepare cross-cell-type experiment.
     exp5_clipped = []
     exp5_fastas = []
 
-    for bed in cfg.cross_tissue_beds:
+    for bed in cfg.cross_cell_type_beds:
         clipped_bed, raw_fasta = clip_bed_and_extract(bed, preprocessor)
         exp5_clipped.append(clipped_bed)
         exp5_fastas.append(raw_fasta)
@@ -421,7 +421,7 @@ def main(config_path=None):
             extra={
                 **vars(exp),
                 "seq_len": seq_len,
-                "cross_tissue": i > n_standard,
+                "cross_cell_type": i > n_standard,
                 "final_test_loss": test_loss,
                 "final_test_acc": test_acc,
             },

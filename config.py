@@ -48,7 +48,7 @@ def _default_experiments():
         ModelConfig(kernel_size=11, learning_rate=0.001, batch_size=64),
         ModelConfig(kernel_size=5, learning_rate=0.01, batch_size=64),
         ModelConfig(kernel_size=5, learning_rate=0.001, batch_size=16),
-        ModelConfig(kernel_size=5, learning_rate=0.001, batch_size=64),  # cross-tissue
+        ModelConfig(kernel_size=5, learning_rate=0.001, batch_size=64),  # cross-cell-type
     ]
 
 @dataclass
@@ -59,27 +59,27 @@ class Config:
         "ENCFF742CTJ.bed", "ENCFF351SNL.bed", "ENCFF990FZY.bed", "ENCFF678EOZ.bed",
     ])
     
-    # [train tissue, test tissue] for the cross-tissue experiment
-    cross_tissue_beds: List[str] = field(default_factory=lambda: [
+    # [train tissue, test tissue] for the cross-cell-type experiment
+    cross_cell_type_beds: List[str] = field(default_factory=lambda: [
         "ENCFF838MJD.bed", "ENCFF478ZBE.bed",
     ])
 
     preprocessing: PreprocessingConfig = field(default_factory=PreprocessingConfig)
     split: SplitConfig = field(default_factory=SplitConfig)
 
-    # One entry per BED in `beds`, plus one final entry for the cross-tissue experiment.
+    # One entry per BED in `beds`, plus one final entry for the cross-cell-type experiment.
     experiments: List[ModelConfig] = field(default_factory=_default_experiments)
     frozen: FrozenBackboneConfig = field(default_factory=FrozenBackboneConfig)
 
     def validate(self):
-        if len(self.cross_tissue_beds) != 2:
-            raise ValueError("cross_tissue_beds must be [train_bed, test_bed]")
+        if len(self.cross_cell_type_beds) != 2:
+            raise ValueError("cross_cell_type_beds must be [train_bed, test_bed]")
 
         expected = len(self.beds) + 1
         if len(self.experiments) != expected:
             raise ValueError(
                 f"Expected {expected} entries in 'experiments' "
-                f"({len(self.beds)} standard + 1 cross-tissue), got {len(self.experiments)}")
+                f"({len(self.beds)} standard + 1 cross-cell-type), got {len(self.experiments)}")
 
         if not self.split.val_chroms or not self.split.test_chroms:
             raise ValueError("split.val_chroms and split.test_chroms must not be empty")

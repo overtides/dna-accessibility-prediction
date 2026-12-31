@@ -1,0 +1,218 @@
+{
+  "experiment": 5,
+  "name": "Experiment_5",
+  "timestamp": "2026-12-31T16:47:28",
+  "git_commit": null,
+  "settings": {
+    "kernel_size": 5,
+    "learning_rate": 0.001,
+    "batch_size": 64,
+    "epochs": 20,
+    "patience": 5,
+    "seq_len": 389,
+    "cross_cell_type": true,
+    "final_test_loss": 0.1676489658041114,
+    "final_test_acc": 0.9304446978335233
+  },
+  "best_epoch": {
+    "epoch": 13,
+    "train_loss": 0.1994999311850359,
+    "train_acc": 0.9154646933400226,
+    "val_loss": 0.21794951820012295,
+    "val_acc": 0.9100378787878788
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.3639200305895361,
+      "train_acc": 0.8451022199924746,
+      "val_loss": 0.23882360304846909,
+      "val_acc": 0.8910984848484849
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.2720973700468115,
+      "train_acc": 0.8816004013545716,
+      "val_loss": 0.23297387813076828,
+      "val_acc": 0.8920454545454546
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.2525034624955652,
+      "train_acc": 0.8900037626991095,
+      "val_loss": 0.23105645044283432,
+      "val_acc": 0.896780303030303
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.2512739310932327,
+      "train_acc": 0.8890003762699109,
+      "val_loss": 0.2179176504864837,
+      "val_acc": 0.9015151515151515
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.24369491017755893,
+      "train_acc": 0.8922613821648062,
+      "val_loss": 0.21970979937098242,
+      "val_acc": 0.9053030303030303
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.23181772387552543,
+      "train_acc": 0.8984071240436473,
+      "val_loss": 0.23329853605140338,
+      "val_acc": 0.8939393939393939
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.22884714030403125,
+      "train_acc": 0.8997867803837953,
+      "val_loss": 0.30112338924046717,
+      "val_acc": 0.8778409090909091
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.22422875869525327,
+      "train_acc": 0.904176596011539,
+      "val_loss": 0.21377631209113382,
+      "val_acc": 0.9005681818181818
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.21311169481480807,
+      "train_acc": 0.9071867552991346,
+      "val_loss": 0.2200089426654758,
+      "val_acc": 0.9053030303030303
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.21112148471201855,
+      "train_acc": 0.9104477611940298,
+      "val_loss": 0.2859839331923109,
+      "val_acc": 0.8683712121212122
+    },
+    {
+      "epoch": 11,
+      "train_loss": 0.20732983440874692,
+      "train_acc": 0.9095697980684812,
+      "val_loss": 0.20888277843143,
+      "val_acc": 0.9024621212121212
+    },
+    {
+      "epoch": 12,
+      "train_loss": 0.20220284738094194,
+      "train_acc": 0.913834190392575,
+      "val_loss": 0.24610632522539658,
+      "val_acc": 0.9024621212121212
+    },
+    {
+      "epoch": 13,
+      "train_loss": 0.1994999311850359,
+      "train_acc": 0.9154646933400226,
+      "val_loss": 0.21794951820012295,
+      "val_acc": 0.9100378787878788
+    },
+    {
+      "epoch": 14,
+      "train_loss": 0.18792735457525012,
+      "train_acc": 0.9231155148626615,
+      "val_loss": 0.22065186003843942,
+      "val_acc": 0.8939393939393939
+    },
+    {
+      "epoch": 15,
+      "train_loss": 0.18641330689569346,
+      "train_acc": 0.924871441113759,
+      "val_loss": 0.2233895187576612,
+      "val_acc": 0.9024621212121212
+    },
+    {
+      "epoch": 16,
+      "train_loss": 0.19021397695986342,
+      "train_acc": 0.9211087420042644,
+      "val_loss": 0.277139964428815,
+      "val_acc": 0.9005681818181818
+    }
+  ],
+  "config": {
+    "seed": 1,
+    "num_workers": 4,
+    "beds": [
+      "ENCFF742CTJ.bed",
+      "ENCFF351SNL.bed",
+      "ENCFF990FZY.bed",
+      "ENCFF678EOZ.bed"
+    ],
+    "cross_cell_type_beds": [
+      "ENCFF838MJD.bed",
+      "ENCFF478ZBE.bed"
+    ],
+    "preprocessing": {
+      "reference_genome": "reference/hg38.fa",
+      "max_positives": 6250,
+      "max_negatives": 6250,
+      "balance_count": 6250,
+      "final_pos_total": 25000,
+      "final_neg_total": 25000
+    },
+    "split": {
+      "val_chroms": [
+        "chr11",
+        "chr12",
+        "chr13"
+      ],
+      "test_chroms": [
+        "chr8",
+        "chr9",
+        "chr10"
+      ]
+    },
+    "experiments": [
+      {
+        "kernel_size": 5,
+        "learning_rate": 0.001,
+        "batch_size": 64,
+        "epochs": 1,
+        "patience": 5
+      },
+      {
+        "kernel_size": 3,
+        "learning_rate": 0.001,
+        "batch_size": 64,
+        "epochs": 1,
+        "patience": 5
+      },
+      {
+        "kernel_size": 5,
+        "learning_rate": 0.001,
+        "batch_size": 64,
+        "epochs": 1,
+        "patience": 5
+      },
+      {
+        "kernel_size": 5,
+        "learning_rate": 0.001,
+        "batch_size": 128,
+        "epochs": 1,
+        "patience": 5
+      },
+      {
+        "kernel_size": 5,
+        "learning_rate": 0.001,
+        "batch_size": 64,
+        "epochs": 20,
+        "patience": 5
+      }
+    ],
+    "frozen": {
+      "bed_file": "ENCFF791XKF.bed",
+      "exp_name": "FrozenBackbone",
+      "pretrained_exp_name": "Experiment_1",
+      "kernel_size": 5,
+      "learning_rate": 0.001,
+      "batch_size": 64,
+      "epochs": 5
+    }
+  }
+}
